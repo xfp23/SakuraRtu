@@ -448,12 +448,29 @@ export component AppWindow inherits Window {
                                     Divider {}
                                     Text { text: r.dtype; width: 84px; font-size: 12px; color: Style.text-muted; horizontal-alignment: center; vertical-alignment: center; }
                                     Divider {}
-                                    if r.writable : LineEdit {
+                                    if r.writable : Rectangle {
                                         width: 180px; height: 38px;
-                                        text: r.value;
-                                        font-size: 13px;
-                                        horizontal-alignment: center;
-                                        accepted => { root.write-value(r.name, self.text); }
+                                        Rectangle {
+                                            x: 0px; y: 1px;
+                                            width: 180px; height: 36px;
+                                            background: Style.surface-filter;
+                                            border-width: write_input.has-focus ? 1px : 0px;
+                                            border-color: Style.sakura-main-hover;
+                                        }
+                                        write_input := LineEdit {
+                                            x: 0px; y: 1px;
+                                            width: 180px; height: 36px;
+                                            text: r.value;
+                                            font-size: 13px;
+                                            horizontal-alignment: center;
+                                            accepted => { root.write-value(r.name, self.text); }
+                                        }
+                                        Rectangle {
+                                            x: 168px; y: 3px;
+                                            width: 6px; height: 6px;
+                                            border-radius: 3px;
+                                            background: Style.branch;
+                                        }
                                     }
                                     if !r.writable : Text { text: r.value; width: 180px; font-size: 13px; font-weight: 600; font-family: "Consolas"; color: Style.stamen; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
                                     Divider {}
