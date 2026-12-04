@@ -1,0 +1,504 @@
+import { ListView, LineEdit, HorizontalBox, VerticalBox } from "std-widgets.slint";
+
+global Style {
+    // ── 主色:仅标题栏使用 ──
+    out property <color> sakura:        #F7BCCD;
+    out property <color> sakura-main-hover: #F2A5BC;   // 主色的悬停/按下
+    out property <color> sakura-main-press: #EC8FAC;
+    // ── 副色:其余所有粉色都用淡粉 ──
+    out property <color> sakura-light:  #FCDCE6;
+    out property <color> sakura-hover:  #F9CCDA;
+    out property <color> sakura-press:  #F4B6C9;
+    out property <color> stamen:        #C2185B;   // 花蕊:只用于文字/对勾等小面积强调
+    out property <color> branch:        #6B5560;   // 树枝:暖灰褐(次要文字)
+
+    // ── 灰白面板 ──
+    out property <color> bg:            #F1F1F3;
+    out property <color> border:        #DADADE;
+    out property <color> border-strong: #A9A9B3;   // 表格外框
+    out property <color> grid-line:     #DEDEE3;
+    out property <color> text-main:     #2E2A2C;
+    out property <color> text-muted:    #6B5560;
+
+    out property <color> state-ok:      #66BB6A;
+    out property <color> state-error:   #E57373;
+    out property <color> state-busy:    #FFB74D;
+
+    out property <color> surface-panel:  #F8F8F9E6;
+    out property <color> surface-header: #ECECEEF2;
+    out property <color> surface-even:   #FBFBFCE6;
+    out property <color> surface-odd:    #F3F3F5E6;
+    out property <color> surface-hover:  #E4E4E8E6;
+    out property <color> surface-row-selected: #FDE6EEF2;   // 选中行:淡粉
+    out property <color> surface-filter: #FFF5F8;
+}
+
+struct RegRow {
+    name: string,
+    slave: int,
+    func: string,
+    addr: string,
+    dtype: string,
+    value: string,
+    ok: bool,
+    comment: string,
+    flag: bool,   // 单独勾选状态(仅当 ver == sel-epoch 时有效)
+    ver: int,     // 该行最后一次被单独勾选时的 epoch
+}
+
+// 导航按钮:外层撑满标题栏高度,内层胶囊垂直居中
+component NavPill inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: 30px;
+        border-radius: 6px;
+        background: root.active ? #FFFFFFE6 : (ta.has-hover ? #FFFFFF88 : #FFFFFF44);
+        border-width: 1px;
+        border-color: root.active ? Style.stamen : #FFFFFF99;
+        Text {
+            text: root.label;
+            font-size: 13px;
+            font-weight: root.active ? 700 : 500;
+            color: root.active ? Style.stamen : Style.text-main;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        ta := TouchArea { clicked => { root.clicked(); } }
+    }
+}
+
+component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <color> base: Style.sakura;
+    in property <color> hover-color: Style.sakura-main-hover;
+    in property <color> press-color: Style.sakura-main-press;
+    in property <color> fg: #4A1D30;
+    callback clicked();
+    height: 34px;
+    border-radius: 6px;
+    background: !root.enabled ? #D9D9DD : (ta.pressed ? root.press-color : (ta.has-hover ? root.hover-color : root.base));
+    drop-shadow-color: (root.enabled && !ta.pressed) ? #00000022 : #00000000;
+    drop-shadow-blur: 6px;
+    drop-shadow-offset-y: 2px;
+    Text {
+        text: root.label;
+        color: root.enabled ? root.fg : #9A9AA0;
+        font-size: 13px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 勾选框:对勾用矢量 Path 绘制。
+// (标准 CheckBox 被点击后会覆盖 checked 的绑定,纯前端全选就无法让它跟着变)
+component SakuraCheck inherits Rectangle {
+    in property <bool> checked: false;
+    callback toggled(bool);
+    width: 32px;
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: 1.5px;
+        border-color: root.checked ? Style.stamen : (ta.has-hover ? #E7A3BA : #B9B9C0);
+        background: root.checked ? Style.sakura-light : #FFFFFFCC;
+        if root.checked : Path {
+            x: 3px;
+            y: 3px;
+            width: 12px;
+            height: 12px;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 12;
+            viewbox-height: 12;
+            commands: "M 1.5 6.5 L 4.8 9.8 L 10.5 2.5";
+            stroke: Style.stamen;
+            stroke-width: 2px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            fill: transparent;
+        }
+    }
+    ta := TouchArea { clicked => { root.toggled(!root.checked); } }
+}
+
+component Divider inherits Rectangle {
+    width: 1px;
+    background: Style.grid-line;
+}
+
+export component AppWindow inherits Window {
+    icon: @image-url("favicon.ico");
+    in property <string> app-name: "SakuraRtu";
+    in-out property <int> page: 0;  // 0 Home  1 Project  2 Code  3 Settings
+    in-out property <bool> connected: true;   // 串口在 Settings 页配置,这里只显示状态
+    in-out property <bool> polling: false;
+    in-out property <string> link-info: "COM3 @ 9600 8N1";
+
+    // 寄存器表由 Project 页生成的代码表加载,不手填
+    in-out property <[RegRow]> registers: [
+        { name: "Temperature_1", slave: 1, func: "03 Read Holding", addr: "0x0100", dtype: "INT16", value: "25.6 °C", ok: true, comment: "Inlet temperature", flag: false, ver: 0 },
+        { name: "Pressure_1", slave: 1, func: "03 Read Holding", addr: "0x0101", dtype: "UINT16", value: "101.3 kPa", ok: true, comment: "Line pressure", flag: false, ver: 0 },
+        { name: "Pump Status_1", slave: 1, func: "01 Read Coils", addr: "0x0110", dtype: "BOOL", value: "ON", ok: true, comment: "Pump running", flag: false, ver: 0 },
+        { name: "Flow Rate_1", slave: 1, func: "04 Read Input", addr: "0x0120", dtype: "FLOAT32", value: "12.48 L/min", ok: true, comment: "Instant flow", flag: false, ver: 0 },
+        { name: "Motor Speed_1", slave: 1, func: "03 Read Holding", addr: "0x0130", dtype: "UINT16", value: "1480 rpm", ok: true, comment: "Motor speed", flag: false, ver: 0 },
+        { name: "Alarm Word_1", slave: 1, func: "03 Read Holding", addr: "0x0140", dtype: "UINT16", value: "0x0000", ok: true, comment: "Alarm flags", flag: false, ver: 0 },
+        { name: "Valve Open_1", slave: 1, func: "01 Read Coils", addr: "0x0150", dtype: "BOOL", value: "OFF", ok: true, comment: "Valve state", flag: false, ver: 0 },
+        { name: "Total Volume_1", slave: 1, func: "04 Read Input", addr: "0x0160", dtype: "UINT32", value: "83920 L", ok: true, comment: "Total volume", flag: false, ver: 0 },
+        { name: "Temperature_2", slave: 2, func: "03 Read Holding", addr: "0x0200", dtype: "INT16", value: "25.6 °C", ok: true, comment: "Inlet temperature", flag: false, ver: 0 },
+        { name: "Pressure_2", slave: 2, func: "03 Read Holding", addr: "0x0201", dtype: "UINT16", value: "101.3 kPa", ok: true, comment: "Line pressure", flag: false, ver: 0 },
+        { name: "Pump Status_2", slave: 2, func: "01 Read Coils", addr: "0x0210", dtype: "BOOL", value: "ON", ok: true, comment: "Pump running", flag: false, ver: 0 },
+        { name: "Flow Rate_2", slave: 2, func: "04 Read Input", addr: "0x0220", dtype: "FLOAT32", value: "12.48 L/min", ok: true, comment: "Instant flow", flag: false, ver: 0 },
+        { name: "Motor Speed_2", slave: 2, func: "03 Read Holding", addr: "0x0230", dtype: "UINT16", value: "—", ok: false, comment: "Response timeout", flag: false, ver: 0 },
+        { name: "Alarm Word_2", slave: 2, func: "03 Read Holding", addr: "0x0240", dtype: "UINT16", value: "0x0000", ok: true, comment: "Alarm flags", flag: false, ver: 0 },
+        { name: "Valve Open_2", slave: 2, func: "01 Read Coils", addr: "0x0250", dtype: "BOOL", value: "OFF", ok: true, comment: "Valve state", flag: false, ver: 0 },
+        { name: "Total Volume_2", slave: 2, func: "04 Read Input", addr: "0x0260", dtype: "UINT32", value: "83920 L", ok: true, comment: "Total volume", flag: false, ver: 0 },
+        { name: "Temperature_3", slave: 3, func: "03 Read Holding", addr: "0x0300", dtype: "INT16", value: "25.6 °C", ok: true, comment: "Inlet temperature", flag: false, ver: 0 },
+        { name: "Pressure_3", slave: 3, func: "03 Read Holding", addr: "0x0301", dtype: "UINT16", value: "101.3 kPa", ok: true, comment: "Line pressure", flag: false, ver: 0 },
+        { name: "Pump Status_3", slave: 3, func: "01 Read Coils", addr: "0x0310", dtype: "BOOL", value: "ON", ok: true, comment: "Pump running", flag: false, ver: 0 },
+        { name: "Flow Rate_3", slave: 3, func: "04 Read Input", addr: "0x0320", dtype: "FLOAT32", value: "12.48 L/min", ok: true, comment: "Instant flow", flag: false, ver: 0 },
+        { name: "Motor Speed_3", slave: 3, func: "03 Read Holding", addr: "0x0330", dtype: "UINT16", value: "1480 rpm", ok: true, comment: "Motor speed", flag: false, ver: 0 },
+        { name: "Alarm Word_3", slave: 3, func: "03 Read Holding", addr: "0x0340", dtype: "UINT16", value: "0x0000", ok: true, comment: "Alarm flags", flag: false, ver: 0 },
+        { name: "Valve Open_3", slave: 3, func: "01 Read Coils", addr: "0x0350", dtype: "BOOL", value: "OFF", ok: true, comment: "Valve state", flag: false, ver: 0 },
+        { name: "Total Volume_3", slave: 3, func: "04 Read Input", addr: "0x0360", dtype: "UINT32", value: "83920 L", ok: true, comment: "Total volume", flag: false, ver: 0 },
+    ];
+
+    // ── 勾选:纯前端全选(无需遍历) ──
+    // 某行是否选中 = 该行在当前 epoch 内被单独点过 ? 它自己的 flag : 全局 sel-base
+    in-out property <int>  sel-epoch: 0;
+    in-out property <bool> sel-base: false;
+    pure function is-sel(r: RegRow) -> bool {
+        return r.ver == root.sel-epoch ? r.flag : root.sel-base;
+    }
+
+    // ── 搜索(与 DBC2C 相同:前端发回调,过滤由后端完成) ──
+    in-out property <int>    search-mode: 0;   // 0 Name  1 Register address
+    in-out property <string> search-text: "";
+    in-out property <bool>   search-active: false;
+    callback search-registers(string, int);
+
+    callback read-once();
+    callback toggle-poll();
+    callback goto-project();
+    callback goto-code();
+    callback goto-settings();
+
+    title: "SakuraRtu - Modbus RTU";
+    min-width: 1280px;
+    min-height: 720px;
+    background: Style.bg;
+
+    VerticalBox {
+        padding: 0px;
+        spacing: 0px;
+
+        // ── 顶部樱花横条(主色) ──────────────────────────────
+        Rectangle {
+            height: 64px;
+            background: Style.sakura;
+
+            Text { text: "🌸"; x: parent.width * 0.26; y: 8px;  font-size: 14px; opacity: 0.75; }
+            Text { text: "🌸"; x: parent.width * 0.31; y: 32px; font-size: 20px; opacity: 0.9; }
+            Text { text: "🌸"; x: parent.width * 0.38; y: 12px; font-size: 12px; opacity: 0.6; }
+            Text { text: "🌸"; x: parent.width * 0.46; y: 36px; font-size: 15px; opacity: 0.8; }
+            Text { text: "🌸"; x: parent.width * 0.52; y: 6px;  font-size: 22px; opacity: 0.85; }
+            Text { text: "🌸"; x: parent.width * 0.58; y: 38px; font-size: 12px; opacity: 0.55; }
+
+            HorizontalBox {
+                padding-left: 22px;
+                padding-right: 20px;
+                spacing: 10px;
+                Text {
+                    text: root.app-name;
+                    color: #4A1D30;
+                    font-size: 22px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
+                Rectangle {}
+                NavPill { label: "Home";     active: root.page == 0; width: 100px; clicked => { root.page = 0; } }
+                NavPill { label: "Project";  active: root.page == 1; width: 100px; clicked => { root.page = 1; root.goto-project(); } }
+                NavPill { label: "Code";     active: root.page == 2; width: 100px; clicked => { root.page = 2; root.goto-code(); } }
+                NavPill { label: "Settings"; active: root.page == 3; width: 100px; clicked => { root.page = 3; root.goto-settings(); } }
+            }
+        }
+        Rectangle { height: 2px; background: Style.stamen; opacity: 0.35; }
+
+        VerticalBox {
+            padding: 15px;
+            spacing: 10px;
+
+            // ── 寄存器表(超出后可滚动) ───────────────────────────
+            Rectangle {
+                vertical-stretch: 1;
+                background: Style.surface-panel;
+                border-width: 2px;
+                border-color: Style.border-strong;
+                border-radius: 6px;
+                clip: true;
+
+                VerticalBox {
+                    padding: 0px;
+                    spacing: 0px;
+
+                    // 列头(固定,不随列表滚动)—— 搜索放在这一行右侧
+                    Rectangle {
+                        background: Style.surface-header;
+                        border-width: 1px;
+                        border-color: Style.border-strong;
+                        height: 40px;
+                        HorizontalBox {
+                            padding-left: 10px; padding-right: 10px;
+                            padding-top: 0px;   padding-bottom: 0px;
+                            spacing: 0px;
+                            SakuraCheck {
+                                checked: root.sel-base;
+                                toggled(v) => { root.sel-epoch += 1; root.sel-base = v; }
+                            }
+                            Text { text: " Name";     width: 190px; font-size: 12px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Slave";     width: 64px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Function";  width: 140px; font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Address";   width: 96px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Type";      width: 84px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Value";     width: 130px; font-size: 12px; font-weight: 700; color: Style.stamen; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Status";    width: 84px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: " Comment";  width: 64px;  font-size: 12px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
+                            Rectangle {}
+
+                            // 搜索区(整体放在一个槽里,内部绝对定位 => 垂直居中)
+                            Rectangle {
+                                width: 310px;
+
+                                // 搜索模式:Name / Register
+                                Rectangle {
+                                    x: 0px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 112px; height: 26px;
+                                    background: #FFFFFFAA;
+                                    border-radius: 4px;
+                                    border-width: 1px;
+                                    border-color: Style.border-strong;
+                                    HorizontalBox {
+                                        padding: 2px;
+                                        spacing: 2px;
+                                        Rectangle {
+                                            border-radius: 3px;
+                                            background: root.search-mode == 0 ? Style.sakura : (name_ta.has-hover ? Style.surface-hover : transparent);
+                                            Text {
+                                                text: "Name";
+                                                color: root.search-mode == 0 ? #4A1D30 : Style.text-main;
+                                                font-size: 11px;
+                                                font-weight: root.search-mode == 0 ? 700 : 400;
+                                            }
+                                            name_ta := TouchArea { clicked => { root.search-mode = 0; } }
+                                        }
+                                        Rectangle {
+                                            border-radius: 3px;
+                                            background: root.search-mode == 1 ? Style.sakura : (reg_ta.has-hover ? Style.surface-hover : transparent);
+                                            Text {
+                                                text: "Register";
+                                                color: root.search-mode == 1 ? #4A1D30 : Style.text-main;
+                                                font-size: 11px;
+                                                font-weight: root.search-mode == 1 ? 700 : 400;
+                                            }
+                                            reg_ta := TouchArea { clicked => { root.search-mode = 1; } }
+                                        }
+                                    }
+                                }
+
+                                // 搜索输入框
+                                Rectangle {
+                                    x: 116px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 134px; height: 26px;
+                                    background: #FFFFFFCC;
+                                    border-width: 1px;
+                                    border-color: search_input.has-focus ? Style.sakura-main-press : Style.border-strong;
+                                    border-radius: 4px;
+                                    search_input := LineEdit {
+                                        x: 0px; y: 0px;
+                                        width: parent.width; height: parent.height;
+                                        font-size: 12px;
+                                        placeholder-text: root.search-mode == 0
+                                            ? "Search name..."
+                                            : "e.g. 0x0100...";
+                                        edited   => { root.search-text = self.text; }
+                                        accepted => {
+                                            root.search-active = root.search-text != "";
+                                            root.search-registers(root.search-text, root.search-mode);
+                                        }
+                                    }
+                                }
+
+                                // 搜索按钮
+                                Rectangle {
+                                    x: 254px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 56px; height: 26px;
+                                    background: search_btn_ta.pressed ? Style.sakura-main-press : (search_btn_ta.has-hover ? Style.sakura-main-hover : Style.sakura);
+                                    border-radius: 4px;
+                                    Text {
+                                        text: "Search";
+                                        color: #4A1D30;
+                                        font-size: 12px; font-weight: 700;
+                                        horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                    search_btn_ta := TouchArea {
+                                        clicked => {
+                                            root.search-active = root.search-text != "";
+                                            root.search-registers(root.search-text, root.search-mode);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── 筛选提示条 ──────────────────────────────────────
+                    if root.search-active : Rectangle {
+                        height: 28px;
+                        background: Style.surface-filter;
+                        border-width: 1px;
+                        border-color: Style.sakura-light;
+                        HorizontalBox {
+                            padding-left: 12px; padding-right: 8px;
+                            padding-top: 0px;   padding-bottom: 0px;
+                            spacing: 8px;
+                            Text {
+                                text: "Filter: " + (root.search-mode == 0 ? "Name = " : "Register = ") + root.search-text;
+                                font-size: 11px; color: Style.stamen; vertical-alignment: center;
+                            }
+                            Rectangle {}
+                            Rectangle {
+                                width: 56px; height: 20px;
+                                background: clear_ta.has-hover ? Style.sakura-light : transparent;
+                                border-radius: 3px;
+                                Text {
+                                    text: "x Clear";
+                                    font-size: 11px; color: Style.stamen;
+                                    horizontal-alignment: center; vertical-alignment: center;
+                                }
+                                clear_ta := TouchArea {
+                                    clicked => {
+                                        root.search-text = "";
+                                        search_input.text = "";
+                                        root.search-active = false;
+                                        root.search-registers("", root.search-mode);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        ListView {
+                            for r[i] in root.registers : Rectangle {
+                                height: 38px;
+                                background: root.is-sel(r) ? Style.surface-row-selected : (mod(i, 2) == 0 ? Style.surface-even : Style.surface-odd);
+                                border-width: 1px;
+                                border-color: Style.grid-line;
+                                HorizontalBox {
+                                    padding-left: 10px; padding-right: 10px;
+                                    padding-top: 0px;   padding-bottom: 0px;
+                                    spacing: 0px;
+                                    SakuraCheck {
+                                        checked: root.is-sel(r);
+                                        toggled(v) => { r.flag = v; r.ver = root.sel-epoch; }
+                                    }
+                                    Text { text: r.name; width: 190px; font-size: 13px; font-weight: 600; color: Style.text-main; vertical-alignment: center; overflow: elide; }
+                                    Divider {}
+                                    Text { text: r.slave; width: 64px; font-size: 12px; font-family: "Consolas"; horizontal-alignment: center; vertical-alignment: center; color: Style.text-main; }
+                                    Divider {}
+                                    Text { text: r.func; width: 140px; font-size: 12px; color: Style.text-muted; horizontal-alignment: center; vertical-alignment: center; }
+                                    Divider {}
+                                    Text { text: r.addr; width: 96px; font-size: 12px; font-family: "Consolas"; horizontal-alignment: center; vertical-alignment: center; color: Style.text-main; }
+                                    Divider {}
+                                    Text { text: r.dtype; width: 84px; font-size: 12px; color: Style.text-muted; horizontal-alignment: center; vertical-alignment: center; }
+                                    Divider {}
+                                    Text { text: r.value; width: 130px; font-size: 13px; font-weight: 600; font-family: "Consolas"; color: Style.stamen; horizontal-alignment: center; vertical-alignment: center; }
+                                    Divider {}
+                                    HorizontalBox {
+                                        width: 84px;
+                                        spacing: 6px;
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 9px; height: 9px; border-radius: 5px;
+                                            background: r.ok ? Style.state-ok : Style.state-error;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                        Text {
+                                            text: r.ok ? "OK" : "Error";
+                                            font-size: 11px;
+                                            color: r.ok ? Style.state-ok : Style.state-error;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    Divider {}
+                                    Text { text: r.comment; font-size: 12px; color: Style.text-muted; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── 底部操作栏(固定) ────────────────────────────────────
+        Rectangle {
+            height: 58px;
+            background: Style.surface-panel;
+            border-width: 1px;
+            border-color: Style.border;
+            HorizontalBox {
+                padding-left: 20px; padding-right: 20px; spacing: 12px;
+                Rectangle {
+                    width: 9px; height: 9px; border-radius: 5px;
+                    background: root.polling ? Style.state-busy : (root.connected ? Style.state-ok : Style.state-error);
+                    y: (parent.height - self.height) / 2;
+                }
+                Text {
+                    text: (root.connected ? "Connected — " + root.link-info : "Disconnected") + "  ·  Registers: " + root.registers.length;
+                    font-size: 13px; color: Style.text-muted; vertical-alignment: center;
+                }
+                Rectangle {}
+                PrimaryButton {
+                    label: "Read Once";
+                    width: 130px;
+                    base: #5A5A5F;
+                    hover-color: #6A6A6F;
+                    press-color: #46464B;
+                    fg: white;
+                    enabled: root.connected && !root.polling;
+                    clicked => { root.read-once(); }
+                }
+                PrimaryButton {
+                    label: root.polling ? "Stop Poll" : "Start Poll";
+                    width: 130px;
+                    enabled: root.connected;
+                    clicked => { root.polling = !root.polling; root.toggle-poll(); }
+                }
+            }
+        }
+    }
+}

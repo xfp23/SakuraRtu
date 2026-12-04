@@ -1,0 +1,17 @@
+{
+    "configurations": [
+        {
+            "name": "Win32",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "D:/slint_install/include",
+                "D:/slint_install/include/slint",
+                "${workspaceFolder}/build"
+            ],
+            "intelliSenseMode": "windows-gcc-x86",
+            "compilerPath": "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.41.34120/bin/Hostx86/x86/cl.exe",
+            "cppStandard": "c++17"
+        }
+    ],
+    "version": 4
+}
