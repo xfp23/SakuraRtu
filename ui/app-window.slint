@@ -10,27 +10,28 @@ global Style {
     out property <color> sakura-hover:  #F9CCDA;
     out property <color> sakura-press:  #F4B6C9;
     out property <color> stamen:        #C2185B;   // 花蕊:只用于文字/对勾等小面积强调
-    out property <color> branch:        #6B5560;   // 树枝:暖灰褐(次要文字)
+    out property <color> branch:        #78645B;   // Warm branch brown
+    out property <color> star-gold:     #E5B85C;
 
     // ── 灰白面板 ──
-    out property <color> bg:            #F1F1F3;
-    out property <color> border:        #DADADE;
-    out property <color> border-strong: #A9A9B3;   // 表格外框
-    out property <color> grid-line:     #DEDEE3;
-    out property <color> text-main:     #2E2A2C;
-    out property <color> text-muted:    #6B5560;
+    out property <color> bg:            #F6F1E9;
+    out property <color> border:        #E2D8CC;
+    out property <color> border-strong: #B8A697;   // 表格外框
+    out property <color> grid-line:     #E7DED4;
+    out property <color> text-main:     #332D31;
+    out property <color> text-muted:    #78666A;
 
     out property <color> state-ok:      #66BB6A;
     out property <color> state-error:   #E57373;
     out property <color> state-busy:    #FFB74D;
 
-    out property <color> surface-panel:  #F8F8F9E6;
-    out property <color> surface-header: #ECECEEF2;
-    out property <color> surface-even:   #FBFBFCE6;
-    out property <color> surface-odd:    #F3F3F5E6;
-    out property <color> surface-hover:  #E4E4E8E6;
+    out property <color> surface-panel:  #FFFCF799;
+    out property <color> surface-header: #F4EAE3D9;
+    out property <color> surface-even:   #FFFEFA55;
+    out property <color> surface-odd:    #FAF5EE55;
+    out property <color> surface-hover:  #F0E5DDE6;
     out property <color> surface-row-selected: #FDE6EEF2;   // 选中行:淡粉
-    out property <color> surface-filter: #FFF5F8;
+    out property <color> surface-filter: #FFF4E7;
 }
 
 struct RegRow {
@@ -148,6 +149,8 @@ component Divider inherits Rectangle {
 export component AppWindow inherits Window {
     icon: @image-url("favicon.ico");
     in property <string> app-name: "SakuraRtu";
+    // CUSTOM BACKGROUND: change this image path to your own artwork.
+    in property <image> table-background-image: @image-url("background.jpg");
     in-out property <int> page: 0;  // 0 Home  1 Project  2 Code  3 Settings
     in-out property <bool> connected: true;   // 串口在 Settings 页配置,这里只显示状态
     in-out property <bool> polling: false;
@@ -155,7 +158,7 @@ export component AppWindow inherits Window {
 
     // 寄存器表由 Project 页生成的代码表加载,不手填
     in-out property <[RegRow]> registers: [
-        { name: "Temperature_1", slave: 1, func: "03 Read Holding", addr: "0x0100", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
+        // { name: "Temperature_1", slave: 1, func: "03 Read Holding", addr: "0x0100", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
         { name: "Pressure_1", slave: 1, func: "03 Read Holding", addr: "0x0101", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
         { name: "Pump Status_1", slave: 1, func: "01 Read Coils", addr: "0x0110", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
         { name: "Flow Rate_1", slave: 1, func: "04 Read Input", addr: "0x0120", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
@@ -210,6 +213,15 @@ export component AppWindow inherits Window {
     min-height: 720px;
     background: Style.bg;
 
+    // CUSTOM BACKGROUND LAYER: covers the page below the main title bar.
+    Image {
+        source: root.table-background-image;
+        x: 0px; y: 66px;
+        width: parent.width; height: parent.height - 66px;
+        image-fit: cover;
+        opacity: 0.9;
+    }
+
     VerticalBox {
         padding: 0px;
         spacing: 0px;
@@ -218,7 +230,6 @@ export component AppWindow inherits Window {
         Rectangle {
             height: 64px;
             background: Style.sakura;
-
             Text { text: "🌸"; x: parent.width * 0.26; y: 8px;  font-size: 14px; opacity: 0.75; }
             Text { text: "🌸"; x: parent.width * 0.31; y: 32px; font-size: 20px; opacity: 0.9; }
             Text { text: "🌸"; x: parent.width * 0.38; y: 12px; font-size: 12px; opacity: 0.6; }
@@ -226,10 +237,33 @@ export component AppWindow inherits Window {
             Text { text: "🌸"; x: parent.width * 0.52; y: 6px;  font-size: 22px; opacity: 0.85; }
             Text { text: "🌸"; x: parent.width * 0.58; y: 38px; font-size: 12px; opacity: 0.55; }
 
+            Path {
+                x: parent.width * 0.43; y: 12px; width: 22px; height: 22px;
+                viewbox-x: 0; viewbox-y: 0; viewbox-width: 22; viewbox-height: 22;
+                commands: "M 11 1 C 14 3 14 7 11 9 C 8 7 8 3 11 1 Z M 21 11 C 19 14 15 14 13 11 C 15 8 19 8 21 11 Z M 11 21 C 8 19 8 15 11 13 C 14 15 14 19 11 21 Z M 1 11 C 3 8 7 8 9 11 C 7 14 3 14 1 11 Z";
+                stroke: #FFF9F0CC; stroke-width: 1px; fill: transparent;
+            }
+            Path {
+                x: parent.width * 0.62; y: 28px; width: 16px; height: 16px;
+                viewbox-x: 0; viewbox-y: 0; viewbox-width: 16; viewbox-height: 16;
+                commands: "M 8 1 C 10 3 10 5 8 7 C 6 5 6 3 8 1 Z M 15 8 C 13 10 11 10 9 8 C 11 6 13 6 15 8 Z M 8 15 C 6 13 6 11 8 9 C 10 11 10 13 8 15 Z M 1 8 C 3 6 5 6 7 8 C 5 10 3 10 1 8 Z";
+                stroke: #FFF9F0AA; stroke-width: 1px; fill: transparent;
+            }
+
             HorizontalBox {
                 padding-left: 22px;
                 padding-right: 20px;
                 spacing: 10px;
+                Rectangle {
+                    width: 28px; height: 28px;
+                    Path {
+                        x: 2px; y: 2px; width: 24px; height: 24px;
+                        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+                        commands: "M 8 2 L 10 7 L 15 8 L 11 11 L 12 16 L 8 13 L 4 16 L 5 11 L 1 8 L 6 7 Z M 10 12 L 18 20 L 20 18 L 18 16 L 20 14 L 18 12";
+                        stroke: Style.star-gold; stroke-width: 1.3px;
+                        stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+                    }
+                }
                 Text {
                     text: root.app-name;
                     color: #4A1D30;
@@ -453,16 +487,20 @@ export component AppWindow inherits Window {
                                         Rectangle {
                                             x: 0px; y: 1px;
                                             width: 180px; height: 36px;
-                                            background: Style.surface-filter;
+                                            background: root.is-sel(r) ? Style.surface-row-selected : (mod(i, 2) == 0 ? Style.surface-even : Style.surface-odd);
                                             border-width: write_input.has-focus ? 1px : 0px;
                                             border-color: Style.sakura-main-hover;
                                         }
-                                        write_input := LineEdit {
+                                        write_input := TextInput {
                                             x: 0px; y: 1px;
                                             width: 180px; height: 36px;
                                             text: r.value;
                                             font-size: 13px;
+                                            font-family: "Consolas";
+                                            font-weight: 600;
+                                            color: Style.stamen;
                                             horizontal-alignment: center;
+                                            vertical-alignment: center;
                                             accepted => { root.write-value(r.name, self.text); }
                                         }
                                         Rectangle {
@@ -526,17 +564,17 @@ export component AppWindow inherits Window {
                 }
                 Rectangle {}
                 PrimaryButton {
-                    label: "Read Once";
+                    label: "Once";
                     width: 130px;
-                    base: #5A5A5F;
-                    hover-color: #6A6A6F;
-                    press-color: #46464B;
-                    fg: white;
+                    base: #F0D998;
+                    hover-color: #DDB85D;
+                    press-color: #C9A449;
+                    fg: #49391C;
                     enabled: root.connected && !root.polling;
                     clicked => { root.read-once(); }
                 }
                 PrimaryButton {
-                    label: root.polling ? "Stop Poll" : "Start Poll";
+                    label: root.polling ? "Stop" : "Poll";
                     width: 130px;
                     enabled: root.connected;
                     clicked => { root.polling = !root.polling; root.toggle-poll(); }
