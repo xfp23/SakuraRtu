@@ -40,7 +40,13 @@ struct RegRow {
     addr: string,
     dtype: string,
     value: string,
+    unit: string,
+    factor: string,
+    offset: string,
+    writable: bool,
+    file-download: bool,
     ok: bool,
+    error-message: string,
     comment: string,
     flag: bool,   // 单独勾选状态(仅当 ver == sel-epoch 时有效)
     ver: int,     // 该行最后一次被单独勾选时的 epoch
@@ -149,30 +155,33 @@ export component AppWindow inherits Window {
 
     // 寄存器表由 Project 页生成的代码表加载,不手填
     in-out property <[RegRow]> registers: [
-        { name: "Temperature_1", slave: 1, func: "03 Read Holding", addr: "0x0100", dtype: "INT16", value: "25.6 °C", ok: true, comment: "Inlet temperature", flag: false, ver: 0 },
-        { name: "Pressure_1", slave: 1, func: "03 Read Holding", addr: "0x0101", dtype: "UINT16", value: "101.3 kPa", ok: true, comment: "Line pressure", flag: false, ver: 0 },
-        { name: "Pump Status_1", slave: 1, func: "01 Read Coils", addr: "0x0110", dtype: "BOOL", value: "ON", ok: true, comment: "Pump running", flag: false, ver: 0 },
-        { name: "Flow Rate_1", slave: 1, func: "04 Read Input", addr: "0x0120", dtype: "FLOAT32", value: "12.48 L/min", ok: true, comment: "Instant flow", flag: false, ver: 0 },
-        { name: "Motor Speed_1", slave: 1, func: "03 Read Holding", addr: "0x0130", dtype: "UINT16", value: "1480 rpm", ok: true, comment: "Motor speed", flag: false, ver: 0 },
-        { name: "Alarm Word_1", slave: 1, func: "03 Read Holding", addr: "0x0140", dtype: "UINT16", value: "0x0000", ok: true, comment: "Alarm flags", flag: false, ver: 0 },
-        { name: "Valve Open_1", slave: 1, func: "01 Read Coils", addr: "0x0150", dtype: "BOOL", value: "OFF", ok: true, comment: "Valve state", flag: false, ver: 0 },
-        { name: "Total Volume_1", slave: 1, func: "04 Read Input", addr: "0x0160", dtype: "UINT32", value: "83920 L", ok: true, comment: "Total volume", flag: false, ver: 0 },
-        { name: "Temperature_2", slave: 2, func: "03 Read Holding", addr: "0x0200", dtype: "INT16", value: "25.6 °C", ok: true, comment: "Inlet temperature", flag: false, ver: 0 },
-        { name: "Pressure_2", slave: 2, func: "03 Read Holding", addr: "0x0201", dtype: "UINT16", value: "101.3 kPa", ok: true, comment: "Line pressure", flag: false, ver: 0 },
-        { name: "Pump Status_2", slave: 2, func: "01 Read Coils", addr: "0x0210", dtype: "BOOL", value: "ON", ok: true, comment: "Pump running", flag: false, ver: 0 },
-        { name: "Flow Rate_2", slave: 2, func: "04 Read Input", addr: "0x0220", dtype: "FLOAT32", value: "12.48 L/min", ok: true, comment: "Instant flow", flag: false, ver: 0 },
-        { name: "Motor Speed_2", slave: 2, func: "03 Read Holding", addr: "0x0230", dtype: "UINT16", value: "—", ok: false, comment: "Response timeout", flag: false, ver: 0 },
-        { name: "Alarm Word_2", slave: 2, func: "03 Read Holding", addr: "0x0240", dtype: "UINT16", value: "0x0000", ok: true, comment: "Alarm flags", flag: false, ver: 0 },
-        { name: "Valve Open_2", slave: 2, func: "01 Read Coils", addr: "0x0250", dtype: "BOOL", value: "OFF", ok: true, comment: "Valve state", flag: false, ver: 0 },
-        { name: "Total Volume_2", slave: 2, func: "04 Read Input", addr: "0x0260", dtype: "UINT32", value: "83920 L", ok: true, comment: "Total volume", flag: false, ver: 0 },
-        { name: "Temperature_3", slave: 3, func: "03 Read Holding", addr: "0x0300", dtype: "INT16", value: "25.6 °C", ok: true, comment: "Inlet temperature", flag: false, ver: 0 },
-        { name: "Pressure_3", slave: 3, func: "03 Read Holding", addr: "0x0301", dtype: "UINT16", value: "101.3 kPa", ok: true, comment: "Line pressure", flag: false, ver: 0 },
-        { name: "Pump Status_3", slave: 3, func: "01 Read Coils", addr: "0x0310", dtype: "BOOL", value: "ON", ok: true, comment: "Pump running", flag: false, ver: 0 },
-        { name: "Flow Rate_3", slave: 3, func: "04 Read Input", addr: "0x0320", dtype: "FLOAT32", value: "12.48 L/min", ok: true, comment: "Instant flow", flag: false, ver: 0 },
-        { name: "Motor Speed_3", slave: 3, func: "03 Read Holding", addr: "0x0330", dtype: "UINT16", value: "1480 rpm", ok: true, comment: "Motor speed", flag: false, ver: 0 },
-        { name: "Alarm Word_3", slave: 3, func: "03 Read Holding", addr: "0x0340", dtype: "UINT16", value: "0x0000", ok: true, comment: "Alarm flags", flag: false, ver: 0 },
-        { name: "Valve Open_3", slave: 3, func: "01 Read Coils", addr: "0x0350", dtype: "BOOL", value: "OFF", ok: true, comment: "Valve state", flag: false, ver: 0 },
-        { name: "Total Volume_3", slave: 3, func: "04 Read Input", addr: "0x0360", dtype: "UINT32", value: "83920 L", ok: true, comment: "Total volume", flag: false, ver: 0 },
+        { name: "Temperature_1", slave: 1, func: "03 Read Holding", addr: "0x0100", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
+        { name: "Pressure_1", slave: 1, func: "03 Read Holding", addr: "0x0101", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
+        { name: "Pump Status_1", slave: 1, func: "01 Read Coils", addr: "0x0110", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
+        { name: "Flow Rate_1", slave: 1, func: "04 Read Input", addr: "0x0120", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
+        { name: "Motor Speed_1", slave: 1, func: "03 Read Holding", addr: "0x0130", dtype: "UINT16", value: "1480", unit: "rpm", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Motor speed", flag: false, ver: 0 },
+        { name: "Alarm Word_1", slave: 1, func: "03 Read Holding", addr: "0x0140", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
+        { name: "Valve Open_1", slave: 1, func: "01 Read Coils", addr: "0x0150", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
+        { name: "Total Volume_1", slave: 1, func: "04 Read Input", addr: "0x0160", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
+        { name: "Temperature_2", slave: 2, func: "03 Read Holding", addr: "0x0200", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
+        { name: "Pressure_2", slave: 2, func: "03 Read Holding", addr: "0x0201", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
+        { name: "Pump Status_2", slave: 2, func: "01 Read Coils", addr: "0x0210", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
+        { name: "Flow Rate_2", slave: 2, func: "04 Read Input", addr: "0x0220", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
+        { name: "Motor Speed_2", slave: 2, func: "03 Read Holding", addr: "0x0230", dtype: "UINT16", value: "—", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: false, error-message: "Illegal Data Address (0x02)", comment: "Illegal register address", flag: false, ver: 0 },
+        { name: "Alarm Word_2", slave: 2, func: "03 Read Holding", addr: "0x0240", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
+        { name: "Valve Open_2", slave: 2, func: "01 Read Coils", addr: "0x0250", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
+        { name: "Total Volume_2", slave: 2, func: "04 Read Input", addr: "0x0260", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
+        { name: "Temperature_3", slave: 3, func: "03 Read Holding", addr: "0x0300", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
+        { name: "Pressure_3", slave: 3, func: "03 Read Holding", addr: "0x0301", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
+        { name: "Pump Status_3", slave: 3, func: "01 Read Coils", addr: "0x0310", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
+        { name: "Flow Rate_3", slave: 3, func: "04 Read Input", addr: "0x0320", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
+        { name: "Motor Speed_3", slave: 3, func: "03 Read Holding", addr: "0x0330", dtype: "UINT16", value: "1480", unit: "rpm", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Motor speed", flag: false, ver: 0 },
+        { name: "Alarm Word_3", slave: 3, func: "03 Read Holding", addr: "0x0340", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
+        { name: "Valve Open_3", slave: 3, func: "01 Read Coils", addr: "0x0350", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
+        { name: "Total Volume_3", slave: 3, func: "04 Read Input", addr: "0x0360", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
+        { name: "Temperature Setpoint", slave: 1, func: "06 Write Register", addr: "0x0400", dtype: "INT16", value: "22.0", unit: "°C", factor: "0.1", offset: "0", writable: true, file-download: false, ok: true, error-message: "OK", comment: "Target temperature", flag: false, ver: 0 },
+        { name: "Pump Enable", slave: 1, func: "05 Write Coil", addr: "0x0410", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: true, file-download: false, ok: true, error-message: "OK", comment: "Enable or disable pump", flag: false, ver: 0 },
+        { name: "Recipe File", slave: 1, func: "File Download", addr: "—", dtype: "FILE", value: "recipe_default.csv", unit: "", factor: "1", offset: "0", writable: false, file-download: true, ok: true, error-message: "OK", comment: "Configured in project", flag: false, ver: 0 },
     ];
 
     // ── 勾选:纯前端全选(无需遍历) ──
@@ -190,6 +199,7 @@ export component AppWindow inherits Window {
     callback search-registers(string, int);
 
     callback read-once();
+    callback write-value(string, string);
     callback toggle-poll();
     callback goto-project();
     callback goto-code();
@@ -269,17 +279,21 @@ export component AppWindow inherits Window {
                             }
                             Text { text: " Name";     width: 190px; font-size: 12px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
                             Divider {}
-                            Text { text: "Slave";     width: 64px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
-                            Divider {}
                             Text { text: "Function";  width: 140px; font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
                             Divider {}
                             Text { text: "Address";   width: 96px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
                             Divider {}
                             Text { text: "Type";      width: 84px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
                             Divider {}
-                            Text { text: "Value";     width: 130px; font-size: 12px; font-weight: 700; color: Style.stamen; horizontal-alignment: center; vertical-alignment: center; }
+                            Text { text: "Value";     width: 180px; font-size: 12px; font-weight: 700; color: Style.stamen; horizontal-alignment: center; vertical-alignment: center; }
                             Divider {}
-                            Text { text: "Status";    width: 84px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Text { text: "Unit";      width: 68px; font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Factor";    width: 68px; font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Offset";    width: 68px; font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                            Divider {}
+                            Text { text: "Status";    width: 180px;  font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
                             Divider {}
                             Text { text: " Comment";  width: 64px;  font-size: 12px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
                             Rectangle {}
@@ -428,30 +442,42 @@ export component AppWindow inherits Window {
                                     }
                                     Text { text: r.name; width: 190px; font-size: 13px; font-weight: 600; color: Style.text-main; vertical-alignment: center; overflow: elide; }
                                     Divider {}
-                                    Text { text: r.slave; width: 64px; font-size: 12px; font-family: "Consolas"; horizontal-alignment: center; vertical-alignment: center; color: Style.text-main; }
-                                    Divider {}
                                     Text { text: r.func; width: 140px; font-size: 12px; color: Style.text-muted; horizontal-alignment: center; vertical-alignment: center; }
                                     Divider {}
                                     Text { text: r.addr; width: 96px; font-size: 12px; font-family: "Consolas"; horizontal-alignment: center; vertical-alignment: center; color: Style.text-main; }
                                     Divider {}
                                     Text { text: r.dtype; width: 84px; font-size: 12px; color: Style.text-muted; horizontal-alignment: center; vertical-alignment: center; }
                                     Divider {}
-                                    Text { text: r.value; width: 130px; font-size: 13px; font-weight: 600; font-family: "Consolas"; color: Style.stamen; horizontal-alignment: center; vertical-alignment: center; }
+                                    if r.writable : LineEdit {
+                                        width: 180px; height: 38px;
+                                        text: r.value;
+                                        font-size: 13px;
+                                        horizontal-alignment: center;
+                                        accepted => { root.write-value(r.name, self.text); }
+                                    }
+                                    if !r.writable : Text { text: r.value; width: 180px; font-size: 13px; font-weight: 600; font-family: "Consolas"; color: Style.stamen; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                                    Divider {}
+                                    Text { text: r.unit; width: 68px; font-size: 12px; color: Style.text-muted; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                                    Divider {}
+                                    Text { text: r.factor; width: 68px; font-size: 12px; font-family: "Consolas"; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                                    Divider {}
+                                    Text { text: r.offset; width: 68px; font-size: 12px; font-family: "Consolas"; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
                                     Divider {}
                                     HorizontalBox {
-                                        width: 84px;
+                                        width: 180px;
                                         spacing: 6px;
-                                        alignment: center;
+                                        alignment: start;
                                         Rectangle {
                                             width: 9px; height: 9px; border-radius: 5px;
                                             background: r.ok ? Style.state-ok : Style.state-error;
                                             y: (parent.height - self.height) / 2;
                                         }
                                         Text {
-                                            text: r.ok ? "OK" : "Error";
+                                            text: r.ok ? "OK" : r.error-message;
+                                            width: 162px;
                                             font-size: 11px;
                                             color: r.ok ? Style.state-ok : Style.state-error;
-                                            vertical-alignment: center;
+                                                overflow: elide;
                                         }
                                     }
                                     Divider {}
