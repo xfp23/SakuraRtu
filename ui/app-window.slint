@@ -1,38 +1,5 @@
 import { ListView, LineEdit, HorizontalBox, VerticalBox } from "std-widgets.slint";
-
-global Style {
-    // ── 主色:仅标题栏使用 ──
-    out property <color> sakura:        #F7BCCD;
-    out property <color> sakura-main-hover: #F2A5BC;   // 主色的悬停/按下
-    out property <color> sakura-main-press: #EC8FAC;
-    // ── 副色:其余所有粉色都用淡粉 ──
-    out property <color> sakura-light:  #FCDCE6;
-    out property <color> sakura-hover:  #F9CCDA;
-    out property <color> sakura-press:  #F4B6C9;
-    out property <color> stamen:        #C2185B;   // 花蕊:只用于文字/对勾等小面积强调
-    out property <color> branch:        #78645B;   // Warm branch brown
-    out property <color> star-gold:     #E5B85C;
-
-    // ── 灰白面板 ──
-    out property <color> bg:            #F6F1E9;
-    out property <color> border:        #E2D8CC;
-    out property <color> border-strong: #B8A697;   // 表格外框
-    out property <color> grid-line:     #E7DED4;
-    out property <color> text-main:     #332D31;
-    out property <color> text-muted:    #78666A;
-
-    out property <color> state-ok:      #66BB6A;
-    out property <color> state-error:   #E57373;
-    out property <color> state-busy:    #FFB74D;
-
-    out property <color> surface-panel:  #FFFCF799;
-    out property <color> surface-header: #F4EAE366;
-    out property <color> surface-even:   #FFFEFA55;
-    out property <color> surface-odd:    #FAF5EE55;
-    out property <color> surface-hover:  #F0E5DDE6;
-    out property <color> surface-row-selected: #FDE6EE4D;   // 选中行:淡粉
-    out property <color> surface-filter: #FFF4E7;
-}
+import { Style, PrimaryButton, Divider } from "common.slint";
 
 struct RegRow {
     name: string,
@@ -52,7 +19,6 @@ struct RegRow {
     flag: bool,   // 单独勾选状态(仅当 ver == sel-epoch 时有效)
     ver: int,     // 该行最后一次被单独勾选时的 epoch
 }
-
 // 导航按钮:点按式。按下时变深(和底部 Once 一样的按下反馈),松开立即恢复,
 // 没有"选中后一直高亮"的状态;点击后由后端弹出对应的新窗口。
 component NavPill inherits Rectangle {
@@ -75,34 +41,6 @@ component NavPill inherits Rectangle {
             vertical-alignment: center;
         }
         ta := TouchArea { clicked => { root.clicked(); } }
-    }
-}
-
-component PrimaryButton inherits Rectangle {
-    in property <string> label;
-    in property <bool> enabled: true;
-    in property <color> base: Style.sakura;
-    in property <color> hover-color: Style.sakura-main-hover;
-    in property <color> press-color: Style.sakura-main-press;
-    in property <color> fg: #4A1D30;
-    callback clicked();
-    height: 34px;
-    border-radius: 6px;
-    background: !root.enabled ? #D9D9DD : (ta.pressed ? root.press-color : (ta.has-hover ? root.hover-color : root.base));
-    drop-shadow-color: (root.enabled && !ta.pressed) ? #00000022 : #00000000;
-    drop-shadow-blur: 6px;
-    drop-shadow-offset-y: 2px;
-    Text {
-        text: root.label;
-        color: root.enabled ? root.fg : #9A9AA0;
-        font-size: 13px;
-        font-weight: 700;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    ta := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
     }
 }
 
@@ -139,11 +77,6 @@ component SakuraCheck inherits Rectangle {
         }
     }
     ta := TouchArea { clicked => { root.toggled(!root.checked); } }
-}
-
-component Divider inherits Rectangle {
-    width: 1px;
-    background: Style.grid-line;
 }
 
 export component AppWindow inherits Window {
@@ -227,7 +160,7 @@ export component AppWindow inherits Window {
     // CUSTOM BACKGROUND LAYER: covers the page below the main title bar.
     Image {
         source: root.table-background-image;
-        x: 0px; y: 50px;                          // 52px + 2px
+        x: 0px; y: 50px;                          // 自绘标题栏 48px + 分隔线 2px
         width: parent.width; height: parent.height - 50px;
         image-fit: cover;
         opacity: 0.9;

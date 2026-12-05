@@ -186,10 +186,10 @@ export component ProjectWindow inherits Window {
     callback import-project();
     callback save-project();
     callback apply-project();       // 把当前工程应用到首页
-    // 步骤列表(增删移动由后端改 steps;选中项 selected 也由后端在移动后更新)
+    // Slint 1.16 没有数组增删 API；前端通过回调交给工程页适配类更新模型。
     callback new-step();
     callback add-file-step();
-    callback add-delay(string);     // 参数:延时毫秒
+    callback add-delay(string);
     callback move-up(int);
     callback move-down(int);
     callback delete-step(int);
@@ -269,7 +269,7 @@ export component ProjectWindow inherits Window {
                 Rectangle {}
                 // 右对齐显示工程名
                 Text {
-                    text: root.project-name == "" ? "Untitled Project" : root.project-name;
+                    text: (root.project-name == "" ? "Untitled Project" : root.project-name) + (root.dirty ? " *" : "");
                     max-width: 520px;
                     color: #4A1D30;
                     font-size: 16px;
@@ -371,10 +371,10 @@ export component ProjectWindow inherits Window {
                                             padding: 0px;
                                             spacing: 6px;
                                             height: 30px;
-                                            SmallButton { label: "Up";     width: 76px; enabled: root.selected > 0;                           clicked => { focus-sink.focus(); root.move-up(root.selected); } }
-                                            SmallButton { label: "Down";   width: 76px; enabled: root.selected < root.steps.length - 1;       clicked => { focus-sink.focus(); root.move-down(root.selected); } }
-                                            SmallButton { label: "Delete"; width: 76px; enabled: root.steps.length > 0;                       clicked => { focus-sink.focus(); root.delete-step(root.selected); } }
-                                            SmallButton { label: "Clear";  width: 76px; enabled: root.steps.length > 0;                       clicked => { focus-sink.focus(); root.clear-steps(); } }
+                                            SmallButton { label: "Up";     width: 76px; enabled: root.selected > 0;                     clicked => { focus-sink.focus(); root.move-up(root.selected); } }
+                                            SmallButton { label: "Down";   width: 76px; enabled: root.selected < root.steps.length - 1; clicked => { focus-sink.focus(); root.move-down(root.selected); } }
+                                            SmallButton { label: "Delete"; width: 76px; enabled: root.steps.length > 0;                 clicked => { focus-sink.focus(); root.delete-step(root.selected); } }
+                                            SmallButton { label: "Clear";  width: 76px; enabled: root.steps.length > 0;                 clicked => { focus-sink.focus(); root.clear-steps(); } }
                                             Rectangle {}
                                         }
                                     }
@@ -466,7 +466,7 @@ export component ProjectWindow inherits Window {
                                         Text { text: "Step " + (root.selected + 1); font-size: 15px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
                                         Text {
                                             text: root.steps[root.selected].kind == 0 ? "Register Read / Write"
-                                                : (root.steps[root.selected].kind == 1 ? "File Download (Bootloader)" : "Delay");
+                                                : (root.steps[root.selected].kind == 1 ? "File Download" : "Delay");
                                             font-size: 11px;
                                             color: Style.text-muted;
                                             vertical-alignment: center;

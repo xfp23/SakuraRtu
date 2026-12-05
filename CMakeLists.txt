@@ -45,6 +45,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 slint_target_sources(${PROJECT_NAME} ui/app-window.slint)
+slint_target_sources(${PROJECT_NAME} NAMESPACE SakuraProject ui/app-project.slint)
 
 # ===== include =====
 target_include_directories(${PROJECT_NAME} PRIVATE
