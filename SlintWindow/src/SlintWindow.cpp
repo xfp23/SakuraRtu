@@ -99,9 +99,17 @@ void SlintWindow::BindEvents()
                     row.value = step.file_name;
                 } else {
                     switch (step.reg_type) {
-                    case 0: row.func = step.op == 1 ? "05 Write Coil" : "01 Read Coils"; break;
+                    case 0:
+                        row.func = step.op == 1
+                            ? (count > 1 ? "15 Write Multiple Coils" : "05 Write Coil")
+                            : "01 Read Coils";
+                        break;
                     case 1: row.func = "02 Read Discrete Inputs"; break;
-                    case 2: row.func = step.op == 1 ? "06 Write Register" : "03 Read Holding"; break;
+                    case 2:
+                        row.func = step.op == 1
+                            ? (count > 1 ? "16 Write Multiple Registers" : "06 Write Register")
+                            : "03 Read Holding";
+                        break;
                     case 3: row.func = "04 Read Input"; break;
                     default: row.func = "Unknown"; break;
                     }
