@@ -1,0 +1,71 @@
+// common.slint —— 所有窗口共用的样式与基础控件。
+// 颜色只在这里改一次,首页 / 工程页 / 以后的 Code、Settings 页都会一起变。
+// (sakurartu.slint 里目前还有一份相同的 Style / PrimaryButton / Divider,
+//  合并时把那几段删掉,改成 import { Style, PrimaryButton, Divider } from "common.slint"; 即可,界面不会有任何变化)
+
+export global Style {
+    // ── 主色:仅标题栏使用 ──
+    out property <color> sakura:        #F7BCCD;
+    out property <color> sakura-main-hover: #F2A5BC;   // 主色的悬停/按下
+    out property <color> sakura-main-press: #EC8FAC;
+    // ── 副色:其余所有粉色都用淡粉 ──
+    out property <color> sakura-light:  #FCDCE6;
+    out property <color> sakura-hover:  #F9CCDA;
+    out property <color> sakura-press:  #F4B6C9;
+    out property <color> stamen:        #C2185B;   // 花蕊:只用于文字/对勾等小面积强调
+    out property <color> branch:        #78645B;   // Warm branch brown
+    out property <color> star-gold:     #E5B85C;
+
+    // ── 灰白面板 ──
+    out property <color> bg:            #F6F1E9;
+    out property <color> border:        #E2D8CC;
+    out property <color> border-strong: #B8A697;   // 表格外框
+    out property <color> grid-line:     #E7DED4;
+    out property <color> text-main:     #332D31;
+    out property <color> text-muted:    #78666A;
+
+    out property <color> state-ok:      #66BB6A;
+    out property <color> state-error:   #E57373;
+    out property <color> state-busy:    #FFB74D;
+
+    out property <color> surface-panel:  #FFFCF799;
+    out property <color> surface-header: #F4EAE366;
+    out property <color> surface-even:   #FFFEFA55;
+    out property <color> surface-odd:    #FAF5EE55;
+    out property <color> surface-hover:  #F0E5DDE6;
+    out property <color> surface-row-selected: #FDE6EE4D;   // 选中行:淡粉
+    out property <color> surface-filter: #FFF4E7;
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <color> base: Style.sakura;
+    in property <color> hover-color: Style.sakura-main-hover;
+    in property <color> press-color: Style.sakura-main-press;
+    in property <color> fg: #4A1D30;
+    callback clicked();
+    height: 34px;
+    border-radius: 6px;
+    background: !root.enabled ? #D9D9DD : (ta.pressed ? root.press-color : (ta.has-hover ? root.hover-color : root.base));
+    drop-shadow-color: (root.enabled && !ta.pressed) ? #00000022 : #00000000;
+    drop-shadow-blur: 6px;
+    drop-shadow-offset-y: 2px;
+    Text {
+        text: root.label;
+        color: root.enabled ? root.fg : #9A9AA0;
+        font-size: 13px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Divider inherits Rectangle {
+    width: 1px;
+    background: Style.grid-line;
+}

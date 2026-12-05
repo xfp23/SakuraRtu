@@ -1,0 +1,677 @@
+import { ListView, LineEdit, HorizontalBox, VerticalBox } from "std-widgets.slint";
+import { Style, PrimaryButton, Divider } from "common.slint";
+
+// 一个工程步骤。功能码不在这里:由后端根据 reg-type + op 推导。
+struct Step {
+    kind: int,           // 0 = 寄存器读写   1 = 文件下载(bootloader)   2 = 延时
+    desc: string,
+    reg-type: int,       // 0 Coil   1 Discrete Input   2 Holding Register   3 Input Register
+    op: int,             // 0 Read   1 Write
+    address: string,
+    count: string,
+    dtype: int,          // 0 BOOL  1 INT16  2 UINT16  3 INT32  4 UINT32  5 FLOAT32
+    unit: string,
+    factor: string,
+    offset: string,
+    file-name: string,   // 文件下载:文件名(首页显示的就是它)
+    packet-size: string, // 文件下载:每包字节数
+    delay-ms: string,    // 延时:毫秒
+}
+
+// ── 小按钮:外层是"槽"(撑满所在行的高度),内层 28px 垂直居中 ──────────────
+component SmallButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: 28px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: !root.enabled ? Style.border : (root.primary ? #F2B8CA : Style.border-strong);
+        background: !root.enabled ? #FFFFFF55
+            : (ta.pressed ? (root.primary ? Style.sakura-press : Style.sakura-light)
+            : (ta.has-hover ? (root.primary ? Style.sakura-hover : Style.surface-hover)
+            : (root.primary ? Style.sakura-light : #FFFFFFAA)));
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: root.primary ? 700 : 500;
+            color: !root.enabled ? #9A9AA0 : (root.primary ? #4A1D30 : Style.text-main);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+// ── 输入框(和首页搜索框同一风格) ──────────────────────────────────────────
+component FieldInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> read-only: false;
+    callback edited(string);
+    height: 30px;
+    background: root.read-only ? #FFFFFF77 : #FFFFFFCC;
+    border-width: 1px;
+    border-color: field.has-focus ? Style.sakura-main-press : Style.border-strong;
+    border-radius: 4px;
+    field := LineEdit {
+        x: 0px; y: 0px;
+        width: parent.width; height: parent.height;
+        font-size: 12px;
+        text <=> root.text;
+        placeholder-text: root.placeholder;
+        enabled: !root.read-only;
+        edited => { root.edited(self.text); }
+    }
+}
+
+// ── 下拉框(自绘,保持樱花配色;标准 ComboBox 会带蓝色) ────────────────────
+component SakuraCombo inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index: 0;
+    in property <bool> enabled: true;
+    callback opened();
+    callback selected(int);
+    height: 30px;
+    background: root.enabled ? #FFFFFFCC : #FFFFFF77;
+    border-width: 1px;
+    border-color: (root.enabled && ta.has-hover) ? Style.sakura-main-press : Style.border-strong;
+    border-radius: 4px;
+
+    Text {
+        x: 10px; y: 0px;
+        width: parent.width - 36px; height: parent.height;
+        text: root.model[root.current-index];
+        font-size: 12px;
+        color: root.enabled ? Style.text-main : Style.text-muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Path {
+        x: parent.width - 22px;
+        y: (parent.height - 7px) / 2;
+        width: 12px; height: 7px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 12; viewbox-height: 7;
+        commands: "M 1 1 L 6 6 L 11 1";
+        stroke: Style.text-muted;
+        stroke-width: 1.5px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.opened(); popup.show(); }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height;
+        width: root.width;
+        height: root.model.length * 30px + 2px;
+        Rectangle {
+            width: parent.width; height: parent.height;
+            background: #FFFDF9;
+            border-width: 1px;
+            border-color: Style.border-strong;
+            border-radius: 4px;
+        }
+        for item[k] in root.model : Rectangle {
+            x: 1px;
+            y: 1px + k * 30px;
+            width: root.width - 2px;
+            height: 30px;
+            background: pta.has-hover ? Style.sakura-light : (k == root.current-index ? #FDE6EE : transparent);
+            Text {
+                x: 9px;
+                width: parent.width - 18px; height: parent.height;
+                text: item;
+                font-size: 12px;
+                color: Style.text-main;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            pta := TouchArea { clicked => { root.selected(k); } }
+        }
+    }
+}
+
+// ── 表单行:左边标签,右边是子元素(行高固定 30px,和控件一样高) ──────────────
+component FormRow inherits Rectangle {
+    in property <string> label;
+    height: 30px;
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            text: root.label;
+            width: 120px;
+            font-size: 12px;
+            color: Style.text-muted;
+            vertical-alignment: center;
+        }
+        @children
+    }
+}
+
+export component ProjectWindow inherits Window {
+    icon: @image-url("favicon.ico");
+    in property <string> app-name: "SakuraRtu";
+    // CUSTOM BACKGROUND: 和首页用同一张图
+    in property <image> table-background-image: @image-url("background2.jpg");
+
+    in-out property <string> project-name: "Demo Project";
+    in-out property <bool> dirty: false;
+    in-out property <int> selected: 0;
+    in-out property <string> new-delay-ms: "1000";
+
+    in-out property <[Step]> steps: [
+        { kind: 0, desc: "Temperature", reg-type: 2, op: 0, address: "0x0100", count: "1", dtype: 1, unit: "°C", factor: "0.1", offset: "0", file-name: "", packet-size: "", delay-ms: "" },
+        { kind: 0, desc: "Pump Status", reg-type: 0, op: 0, address: "0x0110", count: "1", dtype: 0, unit: "", factor: "1", offset: "0", file-name: "", packet-size: "", delay-ms: "" },
+        { kind: 0, desc: "Flow Rate", reg-type: 3, op: 0, address: "0x0120", count: "2", dtype: 5, unit: "L/min", factor: "0.01", offset: "0", file-name: "", packet-size: "", delay-ms: "" },
+        { kind: 2, desc: "Delay 500 ms", reg-type: 2, op: 0, address: "", count: "", dtype: 0, unit: "", factor: "1", offset: "0", file-name: "", packet-size: "", delay-ms: "500" },
+        { kind: 0, desc: "Temperature Setpoint", reg-type: 2, op: 1, address: "0x0400", count: "1", dtype: 1, unit: "°C", factor: "0.1", offset: "0", file-name: "", packet-size: "", delay-ms: "" },
+        { kind: 0, desc: "Pump Enable", reg-type: 0, op: 1, address: "0x0410", count: "1", dtype: 0, unit: "", factor: "1", offset: "0", file-name: "", packet-size: "", delay-ms: "" },
+        { kind: 1, desc: "Recipe File", reg-type: 2, op: 1, address: "0x1000", count: "", dtype: 0, unit: "", factor: "1", offset: "0", file-name: "recipe_default.csv", packet-size: "240", delay-ms: "" },
+    ];
+
+    // 工程文件
+    callback new-project();
+    callback import-project();
+    callback save-project();
+    callback apply-project();       // 把当前工程应用到首页
+    // 步骤列表(增删移动由后端改 steps;选中项 selected 也由后端在移动后更新)
+    callback new-step();
+    callback add-file-step();
+    callback add-delay(string);     // 参数:延时毫秒
+    callback move-up(int);
+    callback move-down(int);
+    callback delete-step(int);
+    callback clear-steps();
+    callback browse-file(int);      // 文件下载步骤:选择文件
+
+    title: "SakuraRtu - Project";
+    min-width: 1280px;
+    min-height: 720px;
+    background: Style.bg;
+
+    // ── 点击空白处取消输入框焦点(和首页同一套机制) ───────────────────────
+    focus-sink := FocusScope { width: 0px; height: 0px; }
+    TouchArea {
+        width: root.width; height: root.height;
+        clicked => { focus-sink.focus(); }
+    }
+
+    // CUSTOM BACKGROUND LAYER: covers the page below the main title bar.
+    Image {
+        source: root.table-background-image;
+        x: 0px; y: 50px;                          // 标题栏 48px + 细线 2px
+        width: parent.width; height: parent.height - 50px;
+        image-fit: cover;
+        opacity: 0.9;
+    }
+
+    VerticalBox {
+        padding: 0px;
+        spacing: 0px;
+
+        // ── 顶部樱花横条(与首页完全一致;右侧不放导航,改为工程名) ──────────
+        Rectangle {
+            height: 48px;
+            background: Style.sakura;
+                Text { text: "🌸"; x: parent.width * 0.26; y: 6px;  font-size: 14px; opacity: 0.75; }
+                Text { text: "🌸"; x: parent.width * 0.31; y: 24px; font-size: 20px; opacity: 0.9; }
+                Text { text: "🌸"; x: parent.width * 0.38; y: 8px;  font-size: 12px; opacity: 0.6; }
+                Text { text: "🌸"; x: parent.width * 0.46; y: 28px; font-size: 15px; opacity: 0.8; }
+                Text { text: "🌸"; x: parent.width * 0.52; y: 4px;  font-size: 22px; opacity: 0.85; }
+                Text { text: "🌸"; x: parent.width * 0.58; y: 30px; font-size: 12px; opacity: 0.55; }
+
+            Path {
+                x: parent.width * 0.43; y: 12px; width: 22px; height: 22px;
+                viewbox-x: 0; viewbox-y: 0; viewbox-width: 22; viewbox-height: 22;
+                commands: "M 11 1 C 14 3 14 7 11 9 C 8 7 8 3 11 1 Z M 21 11 C 19 14 15 14 13 11 C 15 8 19 8 21 11 Z M 11 21 C 8 19 8 15 11 13 C 14 15 14 19 11 21 Z M 1 11 C 3 8 7 8 9 11 C 7 14 3 14 1 11 Z";
+                stroke: #FFF9F0CC; stroke-width: 1px; fill: transparent;
+            }
+            Path {
+                x: parent.width * 0.62; y: 28px; width: 16px; height: 16px;
+                viewbox-x: 0; viewbox-y: 0; viewbox-width: 16; viewbox-height: 16;
+                commands: "M 8 1 C 10 3 10 5 8 7 C 6 5 6 3 8 1 Z M 15 8 C 13 10 11 10 9 8 C 11 6 13 6 15 8 Z M 8 15 C 6 13 6 11 8 9 C 10 11 10 13 8 15 Z M 1 8 C 3 6 5 6 7 8 C 5 10 3 10 1 8 Z";
+                stroke: #FFF9F0AA; stroke-width: 1px; fill: transparent;
+            }
+
+            HorizontalBox {
+                padding-left: 22px;
+                padding-right: 20px;
+                spacing: 10px;
+                Text {
+                    text: root.app-name;
+                    color: #4A1D30;
+                    font-size: 22px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 28px; height: 28px;
+                    Path {
+                        x: 2px; y: 2px; width: 24px; height: 24px;
+                        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+                        commands: "M 8 2 L 10 7 L 15 8 L 11 11 L 12 16 L 8 13 L 4 16 L 5 11 L 1 8 L 6 7 Z M 10 12 L 18 20 L 20 18 L 18 16 L 20 14 L 18 12";
+                        stroke: Style.star-gold; stroke-width: 1.3px;
+                        stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+                    }
+                }
+                Rectangle {}
+                // 右对齐显示工程名
+                Text {
+                    text: root.project-name == "" ? "Untitled Project" : root.project-name;
+                    max-width: 520px;
+                    color: #4A1D30;
+                    font-size: 16px;
+                    font-weight: 700;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+        Rectangle { height: 2px; background: Style.stamen; opacity: 0.35; }
+
+        // ── 内容框(位置/大小/边框与首页完全一致,只有里面的内容不同) ──────
+        VerticalBox {
+            padding: 15px;
+            spacing: 10px;
+
+            Rectangle {
+                vertical-stretch: 1;
+                background: Style.surface-panel;
+                border-width: 2px;
+                border-color: Style.border-strong;
+                border-radius: 6px;
+                clip: true;
+
+                VerticalBox {
+                    padding: 0px;
+                    spacing: 0px;
+
+                    // ── 第一行:工程名 + New / Import(与首页列头同一高度风格) ──
+                    Rectangle {
+                        height: 48px;
+                        background: Style.surface-header;
+                        border-width: 1px;
+                        border-color: Style.border-strong;
+                        HorizontalBox {
+                            padding-left: 14px; padding-right: 12px;
+                            padding-top: 0px;   padding-bottom: 0px;
+                            spacing: 10px;
+                            Text {
+                                text: "Project Name";
+                                width: 96px;
+                                font-size: 12px;
+                                font-weight: 700;
+                                color: Style.text-main;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                FieldInput {
+                                    y: (parent.height - self.height) / 2;
+                                    width: parent.width;
+                                    text <=> root.project-name;
+                                    placeholder: "Enter project name";
+                                    edited(t) => { root.dirty = true; }
+                                }
+                            }
+                            SmallButton { label: "New";    width: 84px; clicked => { focus-sink.focus(); root.new-project(); } }
+                            SmallButton { label: "Import"; width: 84px; clicked => { focus-sink.focus(); root.import-project(); } }
+                        }
+                    }
+
+                    // ── 主体:左 = 步骤列表,右 = 步骤编辑 ───────────────────
+                    HorizontalBox {
+                        padding: 12px;
+                        spacing: 12px;
+                        vertical-stretch: 1;
+
+                        // ================= 左:步骤列表 =================
+                        Rectangle {
+                            width: 400px;
+                            background: Style.surface-even;
+                            border-width: 1px;
+                            border-color: Style.border;
+                            border-radius: 4px;
+                            clip: true;
+
+                            VerticalBox {
+                                padding: 0px;
+                                spacing: 0px;
+
+                                // 按钮区(两行)
+                                Rectangle {
+                                    height: 88px;
+                                    VerticalBox {
+                                        padding: 10px;
+                                        spacing: 8px;
+                                        HorizontalBox {
+                                            padding: 0px;
+                                            spacing: 6px;
+                                            height: 30px;
+                                            SmallButton { label: "New Step";      primary: true; width: 80px;  clicked => { focus-sink.focus(); root.new-step(); } }
+                                            SmallButton { label: "File Download"; width: 100px; clicked => { focus-sink.focus(); root.add-file-step(); } }
+                                            SmallButton { label: "Add Delay";     width: 84px;  clicked => { focus-sink.focus(); root.add-delay(root.new-delay-ms); } }
+                                            FieldInput  { width: 56px; text <=> root.new-delay-ms; }
+                                            Text { text: "ms"; width: 20px; font-size: 12px; color: Style.text-muted; vertical-alignment: center; }
+                                        }
+                                        HorizontalBox {
+                                            padding: 0px;
+                                            spacing: 6px;
+                                            height: 30px;
+                                            SmallButton { label: "Up";     width: 76px; enabled: root.selected > 0;                           clicked => { focus-sink.focus(); root.move-up(root.selected); } }
+                                            SmallButton { label: "Down";   width: 76px; enabled: root.selected < root.steps.length - 1;       clicked => { focus-sink.focus(); root.move-down(root.selected); } }
+                                            SmallButton { label: "Delete"; width: 76px; enabled: root.steps.length > 0;                       clicked => { focus-sink.focus(); root.delete-step(root.selected); } }
+                                            SmallButton { label: "Clear";  width: 76px; enabled: root.steps.length > 0;                       clicked => { focus-sink.focus(); root.clear-steps(); } }
+                                            Rectangle {}
+                                        }
+                                    }
+                                }
+
+                                // 列表头
+                                Rectangle {
+                                    height: 32px;
+                                    background: Style.surface-header;
+                                    border-width: 1px;
+                                    border-color: Style.border-strong;
+                                    HorizontalBox {
+                                        padding: 0px;
+                                        spacing: 0px;
+                                        Text { text: "No.";          width: 48px; font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                                        Divider {}
+                                        Text { text: "Type";         width: 84px; font-size: 12px; font-weight: 700; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                                        Divider {}
+                                        Text { text: " Description"; font-size: 12px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
+                                    }
+                                }
+
+                                // 列表(超出后可滚动)
+                                Rectangle {
+                                    vertical-stretch: 1;
+                                    clip: true;
+                                    ListView {
+                                        for s[i] in root.steps : Rectangle {
+                                            height: 36px;
+                                            background: i == root.selected ? Style.surface-row-selected : (mod(i, 2) == 0 ? Style.surface-even : Style.surface-odd);
+                                            border-width: 1px;
+                                            border-color: Style.grid-line;
+
+                                            // 选中行左侧的强调条
+                                            if i == root.selected : Rectangle {
+                                                x: 0px; y: 0px;
+                                                width: 3px; height: parent.height;
+                                                background: Style.sakura-main-press;
+                                            }
+
+                                            HorizontalBox {
+                                                padding: 0px;
+                                                spacing: 0px;
+                                                Text { text: i + 1; width: 48px; font-size: 12px; font-family: "Consolas"; color: Style.text-main; horizontal-alignment: center; vertical-alignment: center; }
+                                                Divider {}
+                                                Text {
+                                                    text: s.kind == 0 ? "Register" : (s.kind == 1 ? "File" : "Delay");
+                                                    width: 84px;
+                                                    font-size: 11px;
+                                                    color: s.kind == 1 ? Style.stamen : (s.kind == 2 ? Style.branch : Style.text-muted);
+                                                    horizontal-alignment: center;
+                                                    vertical-alignment: center;
+                                                }
+                                                Divider {}
+                                                Rectangle { width: 8px; }
+                                                Text { text: s.desc; font-size: 12px; font-weight: 600; color: Style.text-main; vertical-alignment: center; overflow: elide; }
+                                            }
+
+                                            // 点击选中(放在最上层接住点击)
+                                            TouchArea {
+                                                width: parent.width; height: parent.height;
+                                                clicked => { focus-sink.focus(); root.selected = i; }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ================= 右:步骤编辑 =================
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            background: Style.surface-even;
+                            border-width: 1px;
+                            border-color: Style.border;
+                            border-radius: 4px;
+                            clip: true;
+
+                            VerticalBox {
+                                padding: 16px;
+                                spacing: 0px;
+
+                                // 标题:Step N + 步骤类型
+                                if root.steps.length > 0 : Rectangle {
+                                    height: 36px;
+                                    HorizontalBox {
+                                        padding: 0px;
+                                        spacing: 10px;
+                                        Text { text: "Step " + (root.selected + 1); font-size: 15px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
+                                        Text {
+                                            text: root.steps[root.selected].kind == 0 ? "Register Read / Write"
+                                                : (root.steps[root.selected].kind == 1 ? "File Download (Bootloader)" : "Delay");
+                                            font-size: 11px;
+                                            color: Style.text-muted;
+                                            vertical-alignment: center;
+                                        }
+                                        Rectangle {}
+                                    }
+                                }
+                                if root.steps.length > 0 : Rectangle { height: 1px; background: Style.grid-line; }
+                                if root.steps.length > 0 : Rectangle { height: 14px; }
+
+                                // 表单区:每个步骤一份,只渲染选中的那份
+                                // (用循环变量 s 直接改模型数据,所以输入框里改了就是改了这个步骤)
+                                Rectangle {
+                                    vertical-stretch: 1;
+
+                                    if root.steps.length == 0 : Text {
+                                        width: parent.width; height: parent.height;
+                                        text: "No steps yet. Click \"New Step\" to start.";
+                                        font-size: 13px;
+                                        color: Style.text-muted;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+
+                                    for s[i] in root.steps : Rectangle {
+                                        width: parent.width; height: parent.height;
+
+                                        if i == root.selected : VerticalBox {
+                                            padding: 0px;
+                                            spacing: 10px;
+                                            alignment: start;
+
+                                            // ---------- 寄存器读写 ----------
+                                            if s.kind == 0 : VerticalBox {
+                                                padding: 0px;
+                                                spacing: 10px;
+                                                alignment: start;
+                                                FormRow {
+                                                    label: "Description";
+                                                    FieldInput { text: s.desc; placeholder: "e.g. Temperature"; edited(t) => { s.desc = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "Register Type";
+                                                    SakuraCombo {
+                                                        model: ["Coil", "Discrete Input", "Holding Register", "Input Register"];
+                                                        current-index: s.reg-type;
+                                                        opened => { focus-sink.focus(); }
+                                                        selected(k) => {
+                                                            s.reg-type = k;
+                                                            if (k == 1 || k == 3) { s.op = 0; }
+                                                            root.dirty = true;
+                                                        }
+                                                    }
+                                                }
+                                                FormRow {
+                                                    label: "Operation";
+                                                    SakuraCombo {
+                                                        model: ["Read", "Write"];
+                                                        current-index: s.op;
+                                                        enabled: !(s.reg-type == 1 || s.reg-type == 3);
+                                                        opened => { focus-sink.focus(); }
+                                                        selected(k) => { s.op = k; root.dirty = true; }
+                                                    }
+                                                }
+                                                FormRow {
+                                                    label: "Address";
+                                                    FieldInput { text: s.address; placeholder: "e.g. 0x0100"; edited(t) => { s.address = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "Count";
+                                                    FieldInput { text: s.count; placeholder: "Number of registers / coils"; edited(t) => { s.count = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "Data Type";
+                                                    SakuraCombo {
+                                                        model: ["BOOL", "INT16", "UINT16", "INT32", "UINT32", "FLOAT32"];
+                                                        current-index: s.dtype;
+                                                        opened => { focus-sink.focus(); }
+                                                        selected(k) => { s.dtype = k; root.dirty = true; }
+                                                    }
+                                                }
+                                                FormRow {
+                                                    label: "Unit";
+                                                    FieldInput { text: s.unit; placeholder: "e.g. °C"; edited(t) => { s.unit = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "Factor";
+                                                    FieldInput { text: s.factor; placeholder: "1"; edited(t) => { s.factor = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "Offset";
+                                                    FieldInput { text: s.offset; placeholder: "0"; edited(t) => { s.offset = t; root.dirty = true; } }
+                                                }
+                                                Text {
+                                                    text: "The function code is derived automatically from Register Type and Operation. Discrete Input and Input Register are read-only. Displayed value = raw value × Factor + Offset.";
+                                                    wrap: word-wrap;
+                                                    font-size: 11px;
+                                                    color: Style.text-muted;
+                                                }
+                                            }
+
+                                            // ---------- 文件下载 (bootloader) ----------
+                                            if s.kind == 1 : VerticalBox {
+                                                padding: 0px;
+                                                spacing: 10px;
+                                                alignment: start;
+                                                FormRow {
+                                                    label: "Description";
+                                                    FieldInput { text: s.desc; placeholder: "e.g. Firmware Package"; edited(t) => { s.desc = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "File";
+                                                    FieldInput { text: s.file-name; placeholder: "No file selected"; read-only: true; }
+                                                    SmallButton { label: "Browse..."; primary: true; width: 90px; clicked => { focus-sink.focus(); root.browse-file(i); } }
+                                                }
+                                                FormRow {
+                                                    label: "Register Type";
+                                                    SakuraCombo {
+                                                        model: ["Holding Register"];
+                                                        current-index: 0;
+                                                        enabled: false;
+                                                    }
+                                                }
+                                                FormRow {
+                                                    label: "Register Address";
+                                                    FieldInput { text: s.address; placeholder: "e.g. 0x1000"; edited(t) => { s.address = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "Packet Size";
+                                                    FieldInput { text: s.packet-size; placeholder: "Bytes per frame, e.g. 240"; edited(t) => { s.packet-size = t; root.dirty = true; } }
+                                                    Text { text: "bytes"; width: 44px; font-size: 12px; color: Style.text-muted; vertical-alignment: center; }
+                                                }
+                                                Text {
+                                                    text: "The file is sent in packets of this size. A Modbus RTU frame is limited to 256 bytes, so one Write Multiple Registers frame carries at most 123 registers (246 bytes) of file data. Use an even number of bytes. The Home page only shows the file name.";
+                                                    wrap: word-wrap;
+                                                    font-size: 11px;
+                                                    color: Style.text-muted;
+                                                }
+                                            }
+
+                                            // ---------- 延时 ----------
+                                            if s.kind == 2 : VerticalBox {
+                                                padding: 0px;
+                                                spacing: 10px;
+                                                alignment: start;
+                                                FormRow {
+                                                    label: "Description";
+                                                    FieldInput { text: s.desc; placeholder: "e.g. Wait for motor"; edited(t) => { s.desc = t; root.dirty = true; } }
+                                                }
+                                                FormRow {
+                                                    label: "Delay";
+                                                    FieldInput { text: s.delay-ms; placeholder: "1000"; edited(t) => { s.delay-ms = t; root.dirty = true; } }
+                                                    Text { text: "ms"; width: 44px; font-size: 12px; color: Style.text-muted; vertical-alignment: center; }
+                                                }
+                                                Text {
+                                                    text: "Waits for this long before the next step runs.";
+                                                    wrap: word-wrap;
+                                                    font-size: 11px;
+                                                    color: Style.text-muted;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── 底部操作栏(位置/高度/按钮样式与首页一致):Save = 淡黄,Apply = 粉 ──
+        Rectangle {
+            height: 58px;
+            background: Style.surface-panel;
+            border-width: 1px;
+            border-color: Style.border;
+            HorizontalBox {
+                padding-left: 20px; padding-right: 20px; spacing: 12px;
+                Rectangle {
+                    width: 9px; height: 9px; border-radius: 5px;
+                    background: root.dirty ? Style.state-busy : Style.state-ok;
+                    y: (parent.height - self.height) / 2;
+                }
+                Text {
+                    text: (root.dirty ? "Unsaved changes" : "Saved") + "  ·  Steps: " + root.steps.length;
+                    font-size: 13px; color: Style.text-muted; vertical-alignment: center;
+                }
+                Rectangle {}
+                PrimaryButton {
+                    label: "Save";
+                    width: 130px;
+                    base: #F0D998;
+                    hover-color: #DDB85D;
+                    press-color: #C9A449;
+                    fg: #49391C;
+                    clicked => { focus-sink.focus(); root.save-project(); }
+                }
+                PrimaryButton {
+                    label: "Apply";
+                    width: 130px;
+                    enabled: root.steps.length > 0;
+                    clicked => { focus-sink.focus(); root.apply-project(); }
+                }
+            }
+        }
+    }
+}

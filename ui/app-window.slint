@@ -26,17 +26,17 @@ global Style {
     out property <color> state-busy:    #FFB74D;
 
     out property <color> surface-panel:  #FFFCF799;
-    out property <color> surface-header: #F4EAE3D9;
+    out property <color> surface-header: #F4EAE366;
     out property <color> surface-even:   #FFFEFA55;
     out property <color> surface-odd:    #FAF5EE55;
     out property <color> surface-hover:  #F0E5DDE6;
-    out property <color> surface-row-selected: #FDE6EEF2;   // 选中行:淡粉
+    out property <color> surface-row-selected: #FDE6EE4D;   // 选中行:淡粉
     out property <color> surface-filter: #FFF4E7;
 }
 
 struct RegRow {
     name: string,
-    slave: int,
+    // slave: int,
     func: string,
     addr: string,
     dtype: string,
@@ -53,24 +53,24 @@ struct RegRow {
     ver: int,     // 该行最后一次被单独勾选时的 epoch
 }
 
-// 导航按钮:外层撑满标题栏高度,内层胶囊垂直居中
+// 导航按钮:点按式。按下时变深(和底部 Once 一样的按下反馈),松开立即恢复,
+// 没有"选中后一直高亮"的状态;点击后由后端弹出对应的新窗口。
 component NavPill inherits Rectangle {
     in property <string> label;
-    in property <bool> active: false;
     callback clicked();
     Rectangle {
         y: (parent.height - self.height) / 2;
         width: parent.width;
         height: 30px;
         border-radius: 6px;
-        background: root.active ? #FFFFFFE6 : (ta.has-hover ? #FFFFFF88 : #FFFFFF44);
+        background: ta.pressed ? Style.sakura-main-press : (ta.has-hover ? #FFFFFF88 : #FFFFFF44);
         border-width: 1px;
-        border-color: root.active ? Style.stamen : #FFFFFF99;
+        border-color: #FFFFFF99;
         Text {
             text: root.label;
             font-size: 13px;
-            font-weight: root.active ? 700 : 500;
-            color: root.active ? Style.stamen : Style.text-main;
+            font-weight: 500;
+            color: Style.text-main;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -150,41 +150,40 @@ export component AppWindow inherits Window {
     icon: @image-url("favicon.ico");
     in property <string> app-name: "SakuraRtu";
     // CUSTOM BACKGROUND: change this image path to your own artwork.
-    in property <image> table-background-image: @image-url("background.jpg");
-    in-out property <int> page: 0;  // 0 Home  1 Project  2 Code  3 Settings
-    in-out property <bool> connected: true;   // 串口在 Settings 页配置,这里只显示状态
+    in property <image> table-background-image: @image-url("background2.jpg");
+    in-out property <bool> connected: true;
     in-out property <bool> polling: false;
     in-out property <string> link-info: "COM3 @ 9600 8N1";
 
     // 寄存器表由 Project 页生成的代码表加载,不手填
     in-out property <[RegRow]> registers: [
         // { name: "Temperature_1", slave: 1, func: "03 Read Holding", addr: "0x0100", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
-        { name: "Pressure_1", slave: 1, func: "03 Read Holding", addr: "0x0101", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
-        { name: "Pump Status_1", slave: 1, func: "01 Read Coils", addr: "0x0110", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
-        { name: "Flow Rate_1", slave: 1, func: "04 Read Input", addr: "0x0120", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
-        { name: "Motor Speed_1", slave: 1, func: "03 Read Holding", addr: "0x0130", dtype: "UINT16", value: "1480", unit: "rpm", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Motor speed", flag: false, ver: 0 },
-        { name: "Alarm Word_1", slave: 1, func: "03 Read Holding", addr: "0x0140", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
-        { name: "Valve Open_1", slave: 1, func: "01 Read Coils", addr: "0x0150", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
-        { name: "Total Volume_1", slave: 1, func: "04 Read Input", addr: "0x0160", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
-        { name: "Temperature_2", slave: 2, func: "03 Read Holding", addr: "0x0200", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
-        { name: "Pressure_2", slave: 2, func: "03 Read Holding", addr: "0x0201", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
-        { name: "Pump Status_2", slave: 2, func: "01 Read Coils", addr: "0x0210", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
-        { name: "Flow Rate_2", slave: 2, func: "04 Read Input", addr: "0x0220", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
-        { name: "Motor Speed_2", slave: 2, func: "03 Read Holding", addr: "0x0230", dtype: "UINT16", value: "—", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: false, error-message: "Illegal Data Address (0x02)", comment: "Illegal register address", flag: false, ver: 0 },
-        { name: "Alarm Word_2", slave: 2, func: "03 Read Holding", addr: "0x0240", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
-        { name: "Valve Open_2", slave: 2, func: "01 Read Coils", addr: "0x0250", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
-        { name: "Total Volume_2", slave: 2, func: "04 Read Input", addr: "0x0260", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
-        { name: "Temperature_3", slave: 3, func: "03 Read Holding", addr: "0x0300", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
-        { name: "Pressure_3", slave: 3, func: "03 Read Holding", addr: "0x0301", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
-        { name: "Pump Status_3", slave: 3, func: "01 Read Coils", addr: "0x0310", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
-        { name: "Flow Rate_3", slave: 3, func: "04 Read Input", addr: "0x0320", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
-        { name: "Motor Speed_3", slave: 3, func: "03 Read Holding", addr: "0x0330", dtype: "UINT16", value: "1480", unit: "rpm", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Motor speed", flag: false, ver: 0 },
-        { name: "Alarm Word_3", slave: 3, func: "03 Read Holding", addr: "0x0340", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
-        { name: "Valve Open_3", slave: 3, func: "01 Read Coils", addr: "0x0350", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
-        { name: "Total Volume_3", slave: 3, func: "04 Read Input", addr: "0x0360", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
-        { name: "Temperature Setpoint", slave: 1, func: "06 Write Register", addr: "0x0400", dtype: "INT16", value: "22.0", unit: "°C", factor: "0.1", offset: "0", writable: true, file-download: false, ok: true, error-message: "OK", comment: "Target temperature", flag: false, ver: 0 },
-        { name: "Pump Enable", slave: 1, func: "05 Write Coil", addr: "0x0410", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: true, file-download: false, ok: true, error-message: "OK", comment: "Enable or disable pump", flag: false, ver: 0 },
-        { name: "Recipe File", slave: 1, func: "File Download", addr: "—", dtype: "FILE", value: "recipe_default.csv", unit: "", factor: "1", offset: "0", writable: false, file-download: true, ok: true, error-message: "OK", comment: "Configured in project", flag: false, ver: 0 },
+        // { name: "Pressure_1", func: "03 Read Holding", addr: "0x0101", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
+        // { name: "Pump Status_1", func: "01 Read Coils", addr: "0x0110", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
+        // { name: "Flow Rate_1", func: "04 Read Input", addr: "0x0120", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
+        // { name: "Motor Speed_1",  func: "03 Read Holding", addr: "0x0130", dtype: "UINT16", value: "1480", unit: "rpm", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Motor speed", flag: false, ver: 0 },
+        // { name: "Alarm Word_1",  func: "03 Read Holding", addr: "0x0140", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
+        // { name: "Valve Open_1",  func: "01 Read Coils", addr: "0x0150", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
+        // { name: "Total Volume_1", func: "04 Read Input", addr: "0x0160", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
+        // { name: "Temperature_2",  func: "03 Read Holding", addr: "0x0200", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
+        // { name: "Pressure_2", func: "03 Read Holding", addr: "0x0201", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
+        // { name: "Pump Status_2", func: "01 Read Coils", addr: "0x0210", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
+        // { name: "Flow Rate_2",  func: "04 Read Input", addr: "0x0220", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
+        // { name: "Motor Speed_2", func: "03 Read Holding", addr: "0x0230", dtype: "UINT16", value: "—", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: false, error-message: "Illegal Data Address (0x02)", comment: "Illegal register address", flag: false, ver: 0 },
+        // { name: "Alarm Word_2", func: "03 Read Holding", addr: "0x0240", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
+        // { name: "Valve Open_2",  func: "01 Read Coils", addr: "0x0250", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
+        // { name: "Total Volume_2", func: "04 Read Input", addr: "0x0260", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
+        // { name: "Temperature_3",  func: "03 Read Holding", addr: "0x0300", dtype: "INT16", value: "25.6", unit: "°C", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Inlet temperature", flag: false, ver: 0 },
+        // { name: "Pressure_3", func: "03 Read Holding", addr: "0x0301", dtype: "UINT16", value: "101.3", unit: "kPa", factor: "0.1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Line pressure", flag: false, ver: 0 },
+        // { name: "Pump Status_3", func: "01 Read Coils", addr: "0x0310", dtype: "BOOL", value: "ON", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Pump running", flag: false, ver: 0 },
+        // { name: "Flow Rate_3",  func: "04 Read Input", addr: "0x0320", dtype: "FLOAT32", value: "12.48", unit: "L/min", factor: "0.01", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Instant flow", flag: false, ver: 0 },
+        // { name: "Motor Speed_3", func: "03 Read Holding", addr: "0x0330", dtype: "UINT16", value: "1480", unit: "rpm", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Motor speed", flag: false, ver: 0 },
+        // { name: "Alarm Word_3", func: "03 Read Holding", addr: "0x0340", dtype: "UINT16", value: "0x0000", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Alarm flags", flag: false, ver: 0 },
+        // { name: "Valve Open_3",func: "01 Read Coils", addr: "0x0350", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Valve state", flag: false, ver: 0 },
+        // { name: "Total Volume_3", func: "04 Read Input", addr: "0x0360", dtype: "UINT32", value: "83920", unit: "L", factor: "1", offset: "0", writable: false, file-download: false, ok: true, error-message: "OK", comment: "Total volume", flag: false, ver: 0 },
+        // { name: "Temperature Setpoint", func: "06 Write Register", addr: "0x0400", dtype: "INT16", value: "22.0", unit: "°C", factor: "0.1", offset: "0", writable: true, file-download: false, ok: true, error-message: "OK", comment: "Target temperature", flag: false, ver: 0 },
+        // { name: "Pump Enable",  func: "05 Write Coil", addr: "0x0410", dtype: "BOOL", value: "OFF", unit: "", factor: "1", offset: "0", writable: true, file-download: false, ok: true, error-message: "OK", comment: "Enable or disable pump", flag: false, ver: 0 },
+        // { name: "Recipe File",func: "File Download", addr: "—", dtype: "FILE", value: "recipe_default.csv", unit: "", factor: "1", offset: "0", writable: false, file-download: true, ok: true, error-message: "OK", comment: "Configured in project", flag: false, ver: 0 },
     ];
 
     // ── 勾选:纯前端全选(无需遍历) ──
@@ -204,6 +203,8 @@ export component AppWindow inherits Window {
     callback read-once();
     callback write-value(string, string);
     callback toggle-poll();
+    // // 顶部按钮:每次点击只触发一次回调,由后端决定弹出哪个窗口
+    // callback goto-home();
     callback goto-project();
     callback goto-code();
     callback goto-settings();
@@ -213,29 +214,38 @@ export component AppWindow inherits Window {
     min-height: 720px;
     background: Style.bg;
 
+    // ── 点击空白处取消输入框焦点 ─────────────────────────────────────────
+    // focus-sink:一个看不见的 FocusScope,把焦点交给它,输入框就失去焦点。
+    // 下面这层最底部的 TouchArea 接住所有"没人处理"的点击(空白区域、文字、标题栏等)。
+    // 按钮、勾选框、列表行也都会在自己的点击里调用 focus-sink.focus()。
+    focus-sink := FocusScope { width: 0px; height: 0px; }
+    TouchArea {
+        width: root.width; height: root.height;
+        clicked => { focus-sink.focus(); }
+    }
+
     // CUSTOM BACKGROUND LAYER: covers the page below the main title bar.
     Image {
         source: root.table-background-image;
-        x: 0px; y: 66px;
-        width: parent.width; height: parent.height - 66px;
+        x: 0px; y: 50px;                          // 52px + 2px
+        width: parent.width; height: parent.height - 50px;
         image-fit: cover;
         opacity: 0.9;
     }
-
     VerticalBox {
         padding: 0px;
         spacing: 0px;
 
         // ── 顶部樱花横条(主色) ──────────────────────────────
         Rectangle {
-            height: 64px;
+            height: 48px;
             background: Style.sakura;
-            Text { text: "🌸"; x: parent.width * 0.26; y: 8px;  font-size: 14px; opacity: 0.75; }
-            Text { text: "🌸"; x: parent.width * 0.31; y: 32px; font-size: 20px; opacity: 0.9; }
-            Text { text: "🌸"; x: parent.width * 0.38; y: 12px; font-size: 12px; opacity: 0.6; }
-            Text { text: "🌸"; x: parent.width * 0.46; y: 36px; font-size: 15px; opacity: 0.8; }
-            Text { text: "🌸"; x: parent.width * 0.52; y: 6px;  font-size: 22px; opacity: 0.85; }
-            Text { text: "🌸"; x: parent.width * 0.58; y: 38px; font-size: 12px; opacity: 0.55; }
+                Text { text: "🌸"; x: parent.width * 0.26; y: 6px;  font-size: 14px; opacity: 0.75; }
+                Text { text: "🌸"; x: parent.width * 0.31; y: 24px; font-size: 20px; opacity: 0.9; }
+                Text { text: "🌸"; x: parent.width * 0.38; y: 8px;  font-size: 12px; opacity: 0.6; }
+                Text { text: "🌸"; x: parent.width * 0.46; y: 28px; font-size: 15px; opacity: 0.8; }
+                Text { text: "🌸"; x: parent.width * 0.52; y: 4px;  font-size: 22px; opacity: 0.85; }
+                Text { text: "🌸"; x: parent.width * 0.58; y: 30px; font-size: 12px; opacity: 0.55; }
 
             Path {
                 x: parent.width * 0.43; y: 12px; width: 22px; height: 22px;
@@ -254,6 +264,13 @@ export component AppWindow inherits Window {
                 padding-left: 22px;
                 padding-right: 20px;
                 spacing: 10px;
+                Text {
+                    text: root.app-name;
+                    color: #4A1D30;
+                    font-size: 22px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
                 Rectangle {
                     width: 28px; height: 28px;
                     Path {
@@ -264,18 +281,11 @@ export component AppWindow inherits Window {
                         stroke-line-cap: round; stroke-line-join: round; fill: transparent;
                     }
                 }
-                Text {
-                    text: root.app-name;
-                    color: #4A1D30;
-                    font-size: 22px;
-                    font-weight: 800;
-                    vertical-alignment: center;
-                }
                 Rectangle {}
-                NavPill { label: "Home";     active: root.page == 0; width: 100px; clicked => { root.page = 0; } }
-                NavPill { label: "Project";  active: root.page == 1; width: 100px; clicked => { root.page = 1; root.goto-project(); } }
-                NavPill { label: "Code";     active: root.page == 2; width: 100px; clicked => { root.page = 2; root.goto-code(); } }
-                NavPill { label: "Settings"; active: root.page == 3; width: 100px; clicked => { root.page = 3; root.goto-settings(); } }
+                // NavPill { label: "Home";     width: 100px; clicked => { focus-sink.focus(); root.goto-home(); } }
+                NavPill { label: "Project";  width: 100px; clicked => { focus-sink.focus(); root.goto-project(); } }
+                NavPill { label: "Code";     width: 100px; clicked => { focus-sink.focus(); root.goto-code(); } }
+                NavPill { label: "Settings"; width: 100px; clicked => { focus-sink.focus(); root.goto-settings(); } }
             }
         }
         Rectangle { height: 2px; background: Style.stamen; opacity: 0.35; }
@@ -309,7 +319,7 @@ export component AppWindow inherits Window {
                             spacing: 0px;
                             SakuraCheck {
                                 checked: root.sel-base;
-                                toggled(v) => { root.sel-epoch += 1; root.sel-base = v; }
+                                toggled(v) => { focus-sink.focus(); root.sel-epoch += 1; root.sel-base = v; }
                             }
                             Text { text: " Name";     width: 190px; font-size: 12px; font-weight: 700; color: Style.text-main; vertical-alignment: center; }
                             Divider {}
@@ -357,7 +367,7 @@ export component AppWindow inherits Window {
                                                 font-size: 11px;
                                                 font-weight: root.search-mode == 0 ? 700 : 400;
                                             }
-                                            name_ta := TouchArea { clicked => { root.search-mode = 0; } }
+                                            name_ta := TouchArea { clicked => { focus-sink.focus(); root.search-mode = 0; } }
                                         }
                                         Rectangle {
                                             border-radius: 3px;
@@ -368,7 +378,7 @@ export component AppWindow inherits Window {
                                                 font-size: 11px;
                                                 font-weight: root.search-mode == 1 ? 700 : 400;
                                             }
-                                            reg_ta := TouchArea { clicked => { root.search-mode = 1; } }
+                                            reg_ta := TouchArea { clicked => { focus-sink.focus(); root.search-mode = 1; } }
                                         }
                                     }
                                 }
@@ -412,6 +422,7 @@ export component AppWindow inherits Window {
                                     }
                                     search_btn_ta := TouchArea {
                                         clicked => {
+                                            focus-sink.focus();
                                             root.search-active = root.search-text != "";
                                             root.search-registers(root.search-text, root.search-mode);
                                         }
@@ -447,6 +458,7 @@ export component AppWindow inherits Window {
                                 }
                                 clear_ta := TouchArea {
                                     clicked => {
+                                        focus-sink.focus();
                                         root.search-text = "";
                                         search_input.text = "";
                                         root.search-active = false;
@@ -466,13 +478,21 @@ export component AppWindow inherits Window {
                                 background: root.is-sel(r) ? Style.surface-row-selected : (mod(i, 2) == 0 ? Style.surface-even : Style.surface-odd);
                                 border-width: 1px;
                                 border-color: Style.grid-line;
+
+                                // 行的最底层:点击行内空白/文字时取消输入框焦点
+                                // (ListView 本身会吃掉点击,不会传到最底部的窗口级 TouchArea)
+                                TouchArea {
+                                    width: parent.width; height: parent.height;
+                                    clicked => { focus-sink.focus(); }
+                                }
+
                                 HorizontalBox {
                                     padding-left: 10px; padding-right: 10px;
                                     padding-top: 0px;   padding-bottom: 0px;
                                     spacing: 0px;
                                     SakuraCheck {
                                         checked: root.is-sel(r);
-                                        toggled(v) => { r.flag = v; r.ver = root.sel-epoch; }
+                                        toggled(v) => { focus-sink.focus(); r.flag = v; r.ver = root.sel-epoch; }
                                     }
                                     Text { text: r.name; width: 190px; font-size: 13px; font-weight: 600; color: Style.text-main; vertical-alignment: center; overflow: elide; }
                                     Divider {}
@@ -484,10 +504,11 @@ export component AppWindow inherits Window {
                                     Divider {}
                                     if r.writable : Rectangle {
                                         width: 180px; height: 38px;
+                                        // 只在聚焦时画一圈边框;底色透明,直接透出整行颜色,和周围一致
                                         Rectangle {
                                             x: 0px; y: 1px;
                                             width: 180px; height: 36px;
-                                            background: root.is-sel(r) ? Style.surface-row-selected : (mod(i, 2) == 0 ? Style.surface-even : Style.surface-odd);
+                                            background: transparent;
                                             border-width: write_input.has-focus ? 1px : 0px;
                                             border-color: Style.sakura-main-hover;
                                         }
@@ -571,13 +592,13 @@ export component AppWindow inherits Window {
                     press-color: #C9A449;
                     fg: #49391C;
                     enabled: root.connected && !root.polling;
-                    clicked => { root.read-once(); }
+                    clicked => { focus-sink.focus(); root.read-once(); }
                 }
                 PrimaryButton {
                     label: root.polling ? "Stop" : "Poll";
                     width: 130px;
                     enabled: root.connected;
-                    clicked => { root.polling = !root.polling; root.toggle-poll(); }
+                    clicked => { focus-sink.focus(); root.polling = !root.polling; root.toggle-poll(); }
                 }
             }
         }
