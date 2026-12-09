@@ -139,7 +139,7 @@ export component AppWindow inherits Window {
     // // 顶部按钮:每次点击只触发一次回调,由后端决定弹出哪个窗口
     // callback goto-home();
     callback goto-project();
-    callback goto-code();
+    callback goto-advance();
     callback goto-settings();
 
     title: "SakuraRtu - Modbus RTU";
@@ -217,7 +217,7 @@ export component AppWindow inherits Window {
                 Rectangle {}
                 // NavPill { label: "Home";     width: 100px; clicked => { focus-sink.focus(); root.goto-home(); } }
                 NavPill { label: "Project";  width: 100px; clicked => { focus-sink.focus(); root.goto-project(); } }
-                NavPill { label: "Code";     width: 100px; clicked => { focus-sink.focus(); root.goto-code(); } }
+                NavPill { label: "Advance";     width: 100px; clicked => { focus-sink.focus(); root.goto-advance(); } }
                 NavPill { label: "Settings"; width: 100px; clicked => { focus-sink.focus(); root.goto-settings(); } }
             }
         }
